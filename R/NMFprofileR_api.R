@@ -232,6 +232,7 @@ nmf_marker_genes <- function(fit) {
 #' }
 nmf_sample_assignments <- function(fit, verbose = FALSE) {
   H <- NMF::coef(fit)
+  validate_sample_ids(colnames(H))
   k <- nrow(H)
 
   sa <- tibble::tibble(
@@ -239,7 +240,11 @@ nmf_sample_assignments <- function(fit, verbose = FALSE) {
     Dominant_Factor = paste0("Factor_", apply(H, 2, which.max))
   )
   sil <- compute_sample_silhouette(fit, H, k, verbose = verbose)
-  sa <- merge(sa, sil, by = "SampleID", all.x = TRUE, sort = FALSE)
+  validate_sample_ids(sil$SampleID)
+  if (!setequal(sa$SampleID, sil$SampleID)) {
+    stop("Silhouette sample IDs differ from coefficients.", call. = FALSE)
+  }
+  sa$Silhouette_NMF <- sil$Silhouette_NMF[match(sa$SampleID, sil$SampleID)]
   sa$Dominant_Factor <- factor(sa$Dominant_Factor, levels = paste0("Factor_", 1:k))
   sa[order(sa$Dominant_Factor, -sa$Silhouette_NMF, sa$SampleID), ]
 }
@@ -260,9 +265,10 @@ nmf_sample_assignments <- function(fit, verbose = FALSE) {
 #'   results by query hash; `NULL` (the default) disables caching. See
 #'   [NMFprofileR()].
 #'
-#' @return A list with two elements: `per_factor` (a list of `gost` result
+#' @return A list containing `per_factor` (a list of `gost` result
 #'   objects, one per factor, `NULL` where there were no results) and `combined`
-#'   (a data frame of enrichment across the union of all factor genes).
+#'   (a data frame of enrichment across the union of all factor genes),
+#'   and `status` (one row per request, including skipped queries).
 #' @seealso [nmf_basis_genes()]
 #' @export
 #'
@@ -292,7 +298,7 @@ nmf_enrichment <- function(basis_genes_list,
     output_dir = NULL, k = NA, write_files = FALSE,
     max_query_size = max_query_size, enrichment_cache = enrichment_cache
   )
-  list(per_factor = per_factor, combined = combined)
+  list(per_factor = per_factor, combined = combined, status = query_status(per_factor, combined))
 }
 
 #' Tidy NMF rank-selection diagnostics

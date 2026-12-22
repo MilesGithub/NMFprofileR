@@ -16,6 +16,21 @@ consolidated summary and consensus maps.
 
 ------------------------------------------------------------------------
 
+## Interpreting results in 0.5.1
+
+Supply unique, non-blank sample column names. Use a fresh output directory
+when upgrading. Inspect `result$enrichment$status` or
+`Summaries/Enrichment_Status.tsv` before filtering factors. The standalone
+`nmf_enrichment()` function also returns `$status`.
+
+- `hits` and `empty` identify responses with rows and explicit empty tables.
+  Zero counts indicate no returned hits for that requested source.
+- `too_small`, `too_large`, `failed`, `invalid` and `no_result` retain
+  missing counts. A NULL service response can include a query with no
+  significant terms, so it is recorded as `no_result` rather than a verified zero.
+- `same_as_background` skips the uninformative pooled test when its query
+  equals the background. Individual factors are still evaluated.
+
 ## Features
 
 -   Multi-rank NMF with reproducible results (`brunet`, `lee`, and

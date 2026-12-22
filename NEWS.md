@@ -1,3 +1,16 @@
+# NMFprofileR 0.5.1
+
+* Sample labels follow unique sample IDs through consensus silhouettes,
+  UMAP and coefficient-ordered factor heatmaps. Missing or duplicate sample
+  names and missing gene filter files now fail early.
+* Gene-based g:Profiler cache hits use the current factor label. Skipped
+  factors no longer shift the names of subsequent Manhattan plots.
+* Query outcomes are recorded in `enrichment$status` and in
+  `Summaries/Enrichment_Status.tsv`. Unavailable tests have missing counts.
+  The pooled query is skipped when its genes equal the background.
+* NMF fitting, raw dominant-factor assignments and selection thresholds
+  are unchanged. Regenerate plots and summaries in a fresh output path.
+
 # NMFprofileR 0.5.0
 
 ## New features

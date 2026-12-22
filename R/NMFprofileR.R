@@ -144,7 +144,8 @@
 #'     \item{`sample_assignments`}{A named list of per-rank sample-assignment
 #'       tables (sample to dominant factor, with silhouette widths).}
 #'     \item{`enrichment`}{A list with `per_factor`, `combined`, and `markers`
-#'       named lists of per-rank g:Profiler enrichment data frames.}
+#'       named lists of per-rank g:Profiler enrichment data frames, plus a
+#'       `status` table. Unavailable tests have NA counts in the summary.}
 #'     \item{`nmf_rds`}{A named list of file paths to the saved NMF fit objects
 #'       (empty when `write_files = FALSE`).}
 #'     \item{`output_dirs`}{A named list of the output directories created for
@@ -298,6 +299,7 @@ NMFprofileR <- function(
   basis_genes_by_rank <- list()
   marker_genes_by_rank <- list()
   sample_assignments_by_rank <- list()
+  enrichment_status_by_rank <- list()
   enrichment_per_factor_by_rank <- list()
   enrichment_combined_by_rank <- list()
   marker_enrichment_by_rank <- list()
@@ -441,6 +443,10 @@ NMFprofileR <- function(
           enrichment_cache = enrichment_cache
         )
         if (is.null(combined_enrichment_results_df)) combined_enrichment_results_df <- data.frame()
+        status <- query_status(gost_objects_list, combined_enrichment_results_df,
+                               if (isTRUE(emit_marker_genes)) marker_gost else NULL)
+        status$Rank <- k
+        enrichment_status_by_rank[[as.character(k)]] <- status
         enrichment_per_factor_by_rank[[as.character(k)]] <- combined_gprofiler_df
         enrichment_combined_by_rank[[as.character(k)]] <- combined_enrichment_results_df
 
@@ -464,7 +470,8 @@ NMFprofileR <- function(
           sample_assignments = sample_assignments,
           basis_genes_list = basis_genes_list,
           combined_gprofiler_df = combined_gprofiler_df,
-          gprofiler_sources = gprofiler_sources
+          gprofiler_sources = gprofiler_sources,
+          enrichment_status = attr(gost_objects_list, "status")
         )
         all_summaries_list[[as.character(k)]] <- k_summary_df
 
@@ -518,6 +525,11 @@ NMFprofileR <- function(
     if (isTRUE(write_files)) {
       dir.create(dirs$summaries, showWarnings = FALSE, recursive = TRUE)
       if (nrow(consolidated_summary_df) > 0) readr::write_tsv(consolidated_summary_df, file.path(dirs$summaries, "Consolidated_Summary.tsv"))
+
+      if (length(enrichment_status_by_rank)) {
+        readr::write_tsv(dplyr::bind_rows(enrichment_status_by_rank),
+                         file.path(dirs$summaries, "Enrichment_Status.tsv"))
+      }
 
       # generate global plots (guard if summary empty)
       tryCatch({
@@ -587,7 +599,8 @@ NMFprofileR <- function(
       enrichment = list(
         per_factor = enrichment_per_factor_by_rank,
         combined   = enrichment_combined_by_rank,
-        markers    = marker_enrichment_by_rank
+        markers    = marker_enrichment_by_rank,
+        status     = dplyr::bind_rows(enrichment_status_by_rank)
       ),
       nmf_rds = nmf_rds_paths,
       failures = failures,
