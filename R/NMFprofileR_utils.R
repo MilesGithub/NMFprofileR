@@ -88,7 +88,8 @@ preprocess_matrix <- function(expression_data, threshold, v_quantile, filter_fil
     expr_matrix[!is.finite(expr_matrix)] <- 0
   }
 
-  if (!is.null(filter_file) && nzchar(filter_file) && file.exists(filter_file)) {
+  if (!is.null(filter_file) && nzchar(filter_file)) {
+    if (!file.exists(filter_file)) stop("Gene filter file does not exist: ", filter_file, call. = FALSE)
     cli::cli_alert_info("Applying gene filter list from: {.path {basename(filter_file)}}")
     gene_filter_list <- readr::read_lines(filter_file)
     genes_to_keep <- intersect(rownames(expr_matrix), gene_filter_list)
@@ -190,6 +191,8 @@ validate_expression_input <- function(expression_data,
   if (is.null(gene_names) || any(is.na(gene_names)) || any(!nzchar(gene_names))) {
     stop("`expression_data` must have gene symbols as rownames.", call. = FALSE)
   }
+
+  validate_sample_ids(colnames(mat))
 
   if (anyDuplicated(gene_names)) {
     n_dup <- sum(duplicated(gene_names))
@@ -366,45 +369,62 @@ with_retry <- function(fn, retries = 2, delay = 2) {
 #' @noRd
 run_gost_query <- function(query, organism, sources, correction, cutoff, background_genes,
                            query_size, max_query_size = 10000, cache_dir = NULL,
-                           retries = 2, retry_delay = 2, label = "query") {
+                           retries = 2, retry_delay = 2, label = "query", details = FALSE,
+                           request = gprofiler2::gost) {
+  finish <- function(status, value = NULL) {
+    if (details) list(status = status, value = value) else value
+  }
   if (!is.null(max_query_size) && is.finite(max_query_size) && query_size > max_query_size) {
     warning(sprintf("Skipping g:Profiler %s: query has %d genes (> max_query_size = %d).",
                     label, query_size, max_query_size), call. = FALSE)
-    return(NULL)
+    return(finish("too_large"))
   }
 
   cache_file <- NULL
+  res <- NULL
   if (!is.null(cache_dir)) {
     key <- nmf_hash_key(unlist(query, use.names = FALSE), background_genes, sources,
                         correction, cutoff, organism)
     cache_file <- file.path(cache_dir, paste0("gost_", key, ".rds"))
     if (file.exists(cache_file)) {
-      return(tryCatch(readRDS(cache_file), error = function(e) NULL))
+      res <- tryCatch(readRDS(cache_file), error = function(e) NULL)
+      if (!is.list(res) || !is.data.frame(res$result)) res <- NULL
     }
   }
 
-  res <- tryCatch(
-    with_retry(function() {
-      suppressMessages(suppressWarnings(
-        gprofiler2::gost(
-          query = query, organism = organism, sources = sources,
-          correction_method = correction, user_threshold = cutoff,
-          custom_bg = background_genes, significant = TRUE
-        )
+  cache_hit <- !is.null(res)
+  if (!cache_hit) {
+    res <- tryCatch(with_retry(function() {
+      suppressMessages(request(
+        query = query, organism = organism, sources = sources,
+        correction_method = correction, user_threshold = cutoff,
+        custom_bg = background_genes, significant = TRUE
       ))
-    }, retries = retries, delay = retry_delay),
-    error = function(e) {
-      warning(sprintf("g:Profiler query failed for %s: %s", label, conditionMessage(e)),
+    }, retries = retries, delay = retry_delay), error = function(e) e)
+    if (inherits(res, "error")) {
+      warning(sprintf("g:Profiler query failed for %s: %s", label, conditionMessage(res)),
               call. = FALSE)
-      NULL
+      return(finish("failed"))
     }
-  )
+    # A NULL response has no evidence of a completed test.
+    if (is.null(res)) return(finish("no_result"))
+    if (!is.list(res) || !is.data.frame(res$result)) return(finish("invalid"))
+  }
 
-  if (!is.null(cache_file) && !is.null(res)) {
+  # This helper handles one gene set at a time, including the pooled query.
+  if (nrow(res$result) == 0L) return(finish("empty"))
+  if (details && (!"source" %in% names(res$result) || anyNA(res$result$source) ||
+                  (length(sources) && !all(res$result$source %in% sources)))) {
+    return(finish("invalid"))
+  }
+  if (!cache_hit && !is.null(cache_file)) {
     dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
     tryCatch(saveRDS(res, cache_file), error = function(e) NULL)
   }
-  res
+  # A gene set can change factor names across ranks. Bind the current label
+  # on every read, leaving the original service metadata intact.
+  res$result$query <- if (is.list(query)) names(query)[1L] else "query_1"
+  finish("hits", res)
 }
 
 #' Perform Functional Enrichment for a List of Gene Sets
@@ -441,31 +461,35 @@ perform_enrichment <- function(basis_genes_list,
                                retry_delay = 2) {
   cli::cli_alert_info("Performing per-factor functional enrichment (k={k})...")
 
-  all_results <- lapply(names(basis_genes_list), function(factor_name) {
+  ids <- names(basis_genes_list)
+  if (is.null(ids) || anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids)) {
+    stop("Gene sets require unique, non-empty factor names.", call. = FALSE)
+  }
+  queries <- lapply(ids, function(factor_name) {
     gene_set <- basis_genes_list[[factor_name]]
-    if (length(gene_set) < 5) return(NULL)
+    if (length(gene_set) < 5) return(list(status = "too_small", value = NULL))
 
     named_query <- list(gene_set)
     names(named_query) <- factor_name
-    gost_res <- run_gost_query(
+    run_gost_query(
       query = named_query, organism = organism, sources = sources,
       correction = correction, cutoff = cutoff, background_genes = background_genes,
       query_size = length(gene_set), max_query_size = max_query_size,
       cache_dir = enrichment_cache, retries = retries, retry_delay = retry_delay,
-      label = sprintf("%s (k=%s)", factor_name, k)
+      details = TRUE, label = sprintf("%s (k=%s)", factor_name, k)
     )
-
-    if (!is.null(gost_res) && is.data.frame(gost_res$result) && nrow(gost_res$result) > 0) {
-      if (isTRUE(write_files)) {
-        readr::write_tsv(gost_res$result, file.path(output_dir, paste0(label, "_Rank_k", k, "_", factor_name, ".tsv")))
-      }
-      return(gost_res)
-    } else {
-      return(NULL)
-    }
   })
-
-  return(all_results)
+  names(queries) <- ids
+  all_results <- lapply(queries, function(x) x$value)
+  attr(all_results, "status") <- vapply(queries, function(x) x$status, character(1))
+  if (isTRUE(write_files)) {
+    for (id in ids) {
+      if (is.null(all_results[[id]])) next
+      path <- file.path(output_dir, paste0(label, "_Rank_k", k, "_", id, ".tsv"))
+      readr::write_tsv(all_results[[id]]$result, path)
+    }
+  }
+  all_results
 }
 
 
@@ -501,26 +525,25 @@ perform_combined_enrichment <- function(basis_genes_list,
   cli::cli_alert_info("Performing combined enrichment on all basis genes (k={k})...")
   if (isTRUE(write_files)) dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
 
-  combined_genes <- unique(unlist(basis_genes_list))
-  if (length(combined_genes) < 5) return(data.frame())
-
-  gost_res <- run_gost_query(
+  combined_genes <- unique(unlist(basis_genes_list, use.names = FALSE))
+  if (length(combined_genes) < 5) return(structure(data.frame(), status = "too_small"))
+  if (setequal(combined_genes, background_genes)) {
+    return(structure(data.frame(), status = "same_as_background"))
+  }
+  response <- run_gost_query(
     query = combined_genes, organism = organism, sources = sources,
     correction = correction, cutoff = cutoff, background_genes = background_genes,
     query_size = length(combined_genes), max_query_size = max_query_size,
     cache_dir = enrichment_cache, retries = retries, retry_delay = retry_delay,
-    label = sprintf("combined (k=%s)", k)
+    details = TRUE, label = sprintf("combined (k=%s)", k)
   )
-
-  if (!is.null(gost_res) && is.data.frame(gost_res$result) && nrow(gost_res$result) > 0) {
-    if (isTRUE(write_files)) {
-      out_path <- file.path(output_dir, paste0("Enrichment_Rank_k", k, "_All_Factors_Combined.tsv"))
-      readr::write_tsv(gost_res$result, out_path)
-    }
-    return(gost_res$result)
+  result <- if (is.null(response$value)) data.frame() else response$value$result
+  if (isTRUE(write_files) && nrow(result) > 0) {
+    out_path <- file.path(output_dir, paste0("Enrichment_Rank_k", k, "_All_Factors_Combined.tsv"))
+    readr::write_tsv(result, out_path)
   }
-
-  return(data.frame())
+  attr(result, "status") <- response$status
+  result
 }
 
 #' Generate a Summary Data Frame for a Single NMF Rank
@@ -545,22 +568,17 @@ perform_combined_enrichment <- function(basis_genes_list,
 #' @importFrom tidyselect where all_of
 #' @noRd
 generate_rank_summary <- function(k, W, H, sample_assignments, basis_genes_list,
-                                  combined_gprofiler_df, gprofiler_sources) {
+                                  combined_gprofiler_df, gprofiler_sources, enrichment_status) {
 
+  if (!length(gprofiler_sources)) gprofiler_sources <- unique(combined_gprofiler_df$source)
   # Process each factor individually and store results in a list
   summary_list <- lapply(1:k, function(i) {
     f_name <- paste0("Factor_", i)
 
     # Count the number of significant terms per source for the current factor.
     # This correctly filters by the 'query' column from the gprofiler2 result.
-    enrich_counts <- if (nrow(combined_gprofiler_df) > 0 && "query" %in% names(combined_gprofiler_df)) {
-      combined_gprofiler_df %>%
-        dplyr::filter(.data$query == f_name) %>%
-        dplyr::count(.data$source) %>%
-        tidyr::pivot_wider(names_from = "source", values_from = "n", values_fill = 0)
-    } else {
-      tibble::tibble() # Return an empty tibble if no enrichment data exists
-    }
+    status <- enrichment_status[[f_name]]
+    counts <- enrichment_counts(combined_gprofiler_df, f_name, gprofiler_sources, status)
 
     # Assemble the main summary statistics for the factor
     summary_row <- tibble::tibble(
@@ -572,38 +590,11 @@ generate_rank_summary <- function(k, W, H, sample_assignments, basis_genes_list,
       Coef_Sparsity = NMF::sparseness(H[i, ])
     )
 
-    # Combine the main stats with the enrichment counts, if any were found
-    if (nrow(enrich_counts) > 0) {
-      dplyr::bind_cols(summary_row, enrich_counts)
-    } else {
-      summary_row
-    }
+    summary_row$Enrichment_Status <- status
+    if (!length(counts)) return(summary_row)
+    dplyr::bind_cols(summary_row, tibble::as_tibble(as.list(counts)))
   })
-
-  # Combine summaries for all factors into a single data frame
-  combined_df <- dplyr::bind_rows(summary_list)
-
-  # Identify which of the user-provided source columns actually exist in our results.
-  # This handles cases where some sources might not have had any significant terms.
-  existing_source_cols <- intersect(gprofiler_sources, names(combined_df))
-
-  # Define the full, ordered set of columns based on user input
-  final_col_order <- c(
-    "Factor", "Num_Samples", "Percent_Samples", "Num_Basis_Genes",
-    "Basis_Sparsity", "Coef_Sparsity",
-    existing_source_cols
-  )
-
-  # Select and reorder the columns. `all_of()` ensures this works even if
-  # some expected columns are missing (e.g., no enrichment results at all).
-  # We also add any other unexpected columns to the end to be safe.
-  final_df <- combined_df %>%
-    dplyr::select(tidyselect::all_of(final_col_order), dplyr::everything())
-
-  # Add the Rank column at the beginning and clean up NAs in numeric columns
-  final_df %>%
-    dplyr::mutate(Rank = k, .before = 1) %>%
-    dplyr::mutate(dplyr::across(where(is.numeric), ~tidyr::replace_na(., 0)))
+  dplyr::mutate(dplyr::bind_rows(summary_list), Rank = k, .before = 1)
 }
 
 
@@ -638,32 +629,10 @@ compute_sample_silhouette <- function(nmf_result, H, k, verbose = FALSE) {
       return(data.frame(SampleID = colnames(H), Silhouette_NMF = NA_real_))
     }
 
-    # Assign row/col names if missing
-    if (is.null(colnames(cons_mat)) || is.null(rownames(cons_mat))) {
-      colnames(cons_mat) <- rownames(cons_mat) <- colnames(H)
-    }
-
-    # Distance from consensus
+    # Score the exact assignments reported in the sample table.
+    cons_mat <- align_consensus(cons_mat, colnames(H))
     dist_cons <- stats::as.dist(1 - cons_mat)
-
-    # Predicted sample clusters
-    sample_labels <- NMF::predict(nmf_result, what = "samples")
-    if (is.factor(sample_labels) || is.character(sample_labels)) {
-      parsed <- suppressWarnings(as.integer(gsub(".*?(\\d+)$", "\\1", as.character(sample_labels))))
-      if (all(is.finite(parsed))) {
-        sample_labels_int <- parsed
-      } else {
-        sample_labels_int <- as.integer(as.factor(sample_labels))
-      }
-    } else {
-      sample_labels_int <- as.integer(sample_labels)
-    }
-
-    # Align length
-    if (length(sample_labels_int) != attr(dist_cons, "Size")) {
-      if (verbose) message(sprintf("[k=%d] Label length mismatch. Returning NA.", k))
-      return(data.frame(SampleID = colnames(H), Silhouette_NMF = NA_real_))
-    }
+    sample_labels_int <- apply(H, 2, which.max)
 
     # At least 2 clusters required
     if (length(unique(sample_labels_int)) < 2) {
@@ -674,10 +643,7 @@ compute_sample_silhouette <- function(nmf_result, H, k, verbose = FALSE) {
     # Compute silhouette
     sil_obj <- cluster::silhouette(sample_labels_int, dist_cons)
     sil_w <- as.numeric(sil_obj[, "sil_width"])
-    sample_ids <- rownames(sil_obj)
-    if (is.null(sample_ids) || length(sample_ids) == 0) sample_ids <- colnames(H)
-
-    data.frame(SampleID = sample_ids, Silhouette_NMF = sil_w, stringsAsFactors = FALSE)
+    data.frame(SampleID = colnames(H), Silhouette_NMF = sil_w, stringsAsFactors = FALSE)
   }, error = function(e) {
     if (verbose) message(sprintf("[k=%d] Silhouette computation failed: %s", k, e$message))
     data.frame(SampleID = colnames(H), Silhouette_NMF = NA_real_)

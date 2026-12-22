@@ -32,9 +32,10 @@ results by query hash; `NULL` (the default) disables caching. See
 [NMFprofileR()].}
 }
 \value{
-A list with two elements: `per_factor` (a list of `gost` result
+A list containing `per_factor` (a list of `gost` result
   objects, one per factor, `NULL` where there were no results) and `combined`
-  (a data frame of enrichment across the union of all factor genes).
+  (a data frame of enrichment across the union of all factor genes),
+  and `status` (one row per request, including skipped queries).
 }
 \description{
 Runs per-factor and combined g:Profiler functional enrichment on a list of

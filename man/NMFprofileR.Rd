@@ -192,7 +192,8 @@ Invisibly, an S3 object of class `nmf_profile` (a list underneath, so
     \item{`sample_assignments`}{A named list of per-rank sample-assignment
       tables (sample to dominant factor, with silhouette widths).}
     \item{`enrichment`}{A list with `per_factor`, `combined`, and `markers`
-      named lists of per-rank g:Profiler enrichment data frames.}
+      named lists of per-rank g:Profiler enrichment data frames, plus a
+      `status` table. Unavailable tests have NA counts in the summary.}
     \item{`nmf_rds`}{A named list of file paths to the saved NMF fit objects
       (empty when `write_files = FALSE`).}
     \item{`output_dirs`}{A named list of the output directories created for

@@ -66,8 +66,8 @@ generate_rank_plots <- function(k, nmf_result, sample_assignments, combined_gpro
 
   # --- Create Annotation Objects for Heatmaps with a Robust Color Palette ---
   H <- NMF::coef(nmf_result)
-  sample_annot_df <- data.frame(Factor = sample_assignments$Dominant_Factor)
-  rownames(sample_annot_df) <- sample_assignments$SampleID
+  labels <- sample_labels_in_order(sample_assignments, colnames(H))
+  expr_matrix <- expr_matrix[, colnames(H), drop = FALSE]
 
   # Define a base palette (user-supplied or built-in) and extend it if k is large
   base_palette <- if (is.null(factor_palette)) {
@@ -81,13 +81,6 @@ generate_rank_plots <- function(k, nmf_result, sample_assignments, combined_gpro
     c(base_palette, grDevices::hcl.colors(k - length(base_palette), "viridis"))
   }
   factor_colors <- stats::setNames(final_palette, paste0("Factor_", 1:k))
-
-  ha_col <- ComplexHeatmap::HeatmapAnnotation(
-    df = sample_annot_df, col = list(Factor = factor_colors), which = "column",
-    show_legend = TRUE, show_annotation_name = TRUE,
-    annotation_name_gp = grid::gpar(fontsize = 8),
-    annotation_legend_param = list(Factor = list(title = "NMF Factor"))
-  )
 
   # --- Factor Summary Bar Plot ---
   factor_summary_df <- sample_assignments %>%
@@ -284,7 +277,7 @@ generate_rank_plots <- function(k, nmf_result, sample_assignments, combined_gpro
     umap_res <- uwot::umap(H_matrix_t, n_neighbors = n_nb)
     umap_df <- as.data.frame(umap_res) %>%
       `colnames<-`(c("UMAP1", "UMAP2")) %>%
-      dplyr::mutate(Dominant_Factor = sample_assignments$Dominant_Factor)
+      dplyr::mutate(Dominant_Factor = .env$labels)
 
     suppressWarnings({
       umap_plot <- ggplot2::ggplot(umap_df, ggplot2::aes(x = .data$UMAP1, y = .data$UMAP2, color = .data$Dominant_Factor)) +
@@ -319,7 +312,7 @@ generate_rank_plots <- function(k, nmf_result, sample_assignments, combined_gpro
       unlist(basis_genes, use.names = FALSE)
     )
     row_factor <- unname(gene_to_factor[genes])
-    col_factor <- paste0("Factor_", apply(H, 2, which.max))
+    col_factor <- as.character(labels)
 
     # prepare matrix (log transform if counts)
     mat <- log2(expr_matrix[genes, , drop = FALSE] + 1)
@@ -361,8 +354,17 @@ generate_rank_plots <- function(k, nmf_result, sample_assignments, combined_gpro
       # Order the columns by this factor's coefficient values for clear visualization
       col_order <- order(H[factor_idx, ], decreasing = TRUE)
 
+      ordered <- mat_scaled_factor[, col_order, drop = FALSE]
+      annotation <- data.frame(
+        Factor = sample_labels_in_order(sample_assignments, colnames(ordered)),
+        row.names = colnames(ordered)
+      )
+      ha_col <- ComplexHeatmap::HeatmapAnnotation(
+        df = annotation, col = list(Factor = factor_colors),
+        show_annotation_name = TRUE, annotation_name_gp = grid::gpar(fontsize = 8)
+      )
       ht_factor <- ComplexHeatmap::Heatmap(
-        mat_scaled_factor[, col_order, drop = FALSE],
+        ordered, cluster_columns = FALSE,
         name = "Row Z-Score",
         col = circlize::colorRamp2(c(-2.5, 0, 2.5), c("#3771c8", "white", "#ff9955")),
         top_annotation = ha_col,
@@ -462,14 +464,15 @@ generate_global_plots <- function(rank_metrics, consolidated_summary_df, nmf_ran
 
     # Scale and handle NA/Inf issues
     summary_matrix_scaled <- scale(summary_matrix, center = TRUE, scale = TRUE)
-    summary_matrix_scaled[!is.finite(summary_matrix_scaled)] <- 0 # Replace NaN/Inf with 0
+    # Constant observed values are neutral. Missing tests remain visibly missing.
+    summary_matrix_scaled[!is.finite(summary_matrix_scaled) & is.finite(summary_matrix)] <- 0
 
     if (nrow(summary_matrix_scaled) > 1 && ncol(summary_matrix_scaled) > 1) {
       ht_summary <- ComplexHeatmap::Heatmap(
-        summary_matrix_scaled, name = "Scaled Value\n(Column Z-Score)",
+        summary_matrix_scaled, na_col = "grey65", name = "Scaled Value\n(Column Z-Score)",
         column_title = "Factor Summary Metrics Across All Ranks",
         row_split = consolidated_summary_df$Rank, row_title = "Rank k=%s",
-        cluster_rows = TRUE, cluster_columns = TRUE
+        cluster_rows = !anyNA(summary_matrix_scaled), cluster_columns = !anyNA(summary_matrix_scaled)
       )
       cli::cli_alert_info("Generating {.path 04_Consolidated_Summary_Heatmap.pdf}")
       grDevices::pdf(file.path(dirs$plots, "04_Consolidated_Summary_Heatmap.pdf"), 10, 8)
