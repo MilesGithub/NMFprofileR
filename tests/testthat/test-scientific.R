@@ -120,11 +120,15 @@ test_that("basis_gene_method = 'specificity' uses marker genes as the primary ou
       nmf_nrun = 1, expression_threshold = 0, variance_quantile = 0,
       write_files = FALSE, basis_gene_method = "specificity"
     ),
-    perform_enrichment = function(...) list(),
-    perform_combined_enrichment = function(...) data.frame(),
+    with_retry = function(...) NULL,
     .package = "NMFprofileR"
   )
 
+  # Exercise the real query bookkeeping while blocking the transport.
+  basis_status <- subset(res$enrichment$status, Analysis == "basis")
+  expect_equal(nrow(basis_status), 2L)
+  expect_true(all(basis_status$Status %in% c("too_small", "no_result")))
+  expect_true(all(is.na(res$consolidated_summary_df[["GO:BP"]])))
   # The primary basis genes must equal the Kim-Park markers of the same fit.
   expect_equal(
     sort(as.character(res$basis_genes[["2"]]$Gene)),
