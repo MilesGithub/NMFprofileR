@@ -43,9 +43,10 @@ run_nmf_batch(
 
 - skip_existing:
 
-  Logical. If \`TRUE\` (the default), a cohort whose results directory
-  already exists is not re-run; its summary is loaded from disk and
-  still included in the consolidated output.
+  Logical. If TRUE, reuse only a complete checkpoint with matching
+  cohort, input, settings, software and verified output files. Otherwise
+  retain old outputs and write a fresh attempt. Supply named options.
+  Batch_Runs.tsv lists the active directory for each cohort.
 
 - on_error:
 
@@ -72,8 +73,12 @@ Invisibly, a list with:
 
 - \`skipped\`:
 
-  A character vector of cohorts skipped because their results already
-  existed.
+  A character vector of cohorts skipped because their checkpoints passed
+  validation.
+
+- \`directories\`:
+
+  Named paths to the current cohort outputs.
 
 ## See also
 

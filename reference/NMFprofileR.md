@@ -39,7 +39,8 @@ NMFprofileR(
   enrichment_cache = NULL,
   basis_gene_method = c("argmax", "specificity"),
   stability_nboot = 0,
-  stability_frac = 0.8
+  stability_frac = 0.8,
+  rank_strategy = c("reuse", "refit", "direct")
 )
 ```
 
@@ -247,6 +248,14 @@ NMFprofileR(
 
   Fraction of samples drawn in each stability subsample (default 0.8);
   only used when \`stability_nboot \> 0\`.
+
+- rank_strategy:
+
+  Use "reuse" to reuse compatible sequential rank survey fits and fall
+  back to direct fitting when unavailable. "refit" runs the survey and
+  fits again. "direct" skips the survey. Parallel runs always fit
+  directly after any requested sequential survey. Check
+  provenance\$rank_fit_sources.
 
 ## Value
 

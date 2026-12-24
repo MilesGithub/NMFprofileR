@@ -17,7 +17,7 @@ the cohort's `run_id` so results can be pooled and traced."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">NMFprofileR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -91,9 +91,10 @@ per cohort.</p></dd>
 
 
 <dt id="arg-skip-existing">skip_existing<a class="anchor" aria-label="anchor" href="#arg-skip-existing"></a></dt>
-<dd><p>Logical. If `TRUE` (the default), a cohort whose results
-directory already exists is not re-run; its summary is loaded from disk and
-still included in the consolidated output.</p></dd>
+<dd><p>Logical. If TRUE, reuse only a complete checkpoint
+with matching cohort, input, settings, software and verified output files.
+Otherwise retain old outputs and write a fresh attempt. Supply named options.
+Batch_Runs.tsv lists the active directory for each cohort.</p></dd>
 
 
 <dt id="arg-on-error">on_error<a class="anchor" aria-label="anchor" href="#arg-on-error"></a></dt>
@@ -117,7 +118,10 @@ summary is also written to `output_dir/Batch_Consolidated_Summary.tsv`.</p></dd>
 
     <dt>`skipped`</dt>
 <dd><p>A character vector of cohorts skipped because their
-      results already existed.</p></dd>
+      checkpoints passed validation.</p></dd>
+
+    <dt>`directories`</dt>
+<dd><p>Named paths to the current cohort outputs.</p></dd>
 
 
 </dl></div>

@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">NMFprofileR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -63,7 +63,14 @@
 <hr>
 </div>
 <div class="section level2">
-<h2 id="interpreting-results-in-051">Interpreting results in 0.5.1<a class="anchor" aria-label="anchor" href="#interpreting-results-in-051"></a>
+<h2 id="reproducible-runs-in-052">Reproducible runs in 0.5.2<a class="anchor" aria-label="anchor" href="#reproducible-runs-in-052"></a>
+</h2>
+<p>The default <code>rank_strategy = "reuse"</code> reuses compatible sequential survey fits. With four ranks and 20 starts this saves 80 additional starts when all four fits qualify. This is a count of requested starts, not a timing benchmark. Use <code>"refit"</code> for the previous two-pass workflow or <code>"direct"</code> to skip the survey, particularly with parallel fitting. The latter leaves rank metrics empty. Stability uses the reported fit as its reference in every mode.</p>
+<p>Inspect <code>result$provenance$rank_fit_sources</code> and <code>result$provenance$run_parameters</code> for actual fit origins, ordered expression fingerprints, filter contents hash, settings and software versions. Use a fresh output prefix for standalone runs. Keep the original inputs and a dependency lockfile for exact reproduction.</p>
+<p>Batch options must be named. The driver reuses a checkpoint only when the input, options, filter contents, recorded versions and output checksums match. Changed settings, legacy runs, failed ranks or unresolved service requests (including NULL responses) require a fresh attempt. Older results are retained. Use <code>batch$directories</code> or <code>Batch_Runs.tsv</code> to locate active outputs, including retries under <code>.nmf-checkpoints/</code>. Keep this directory with the batch. Do not run concurrent writers against the same batch. To refresh external annotations use <code>skip_existing = FALSE</code> and a new enrichment cache directory. A local checkpoint cannot detect a remote database update.</p>
+</div>
+<div class="section level2">
+<h2 id="interpreting-enrichment-results">Interpreting enrichment results<a class="anchor" aria-label="anchor" href="#interpreting-enrichment-results"></a>
 </h2>
 <p>Supply unique, non-blank sample column names. Use a fresh output directory when upgrading. Inspect <code>result$enrichment$status</code> or <code>Summaries/Enrichment_Status.tsv</code> before filtering factors. The standalone <code><a href="reference/nmf_enrichment.html">nmf_enrichment()</a></code> function also returns <code>$status</code>.</p>
 <ul>
@@ -138,7 +145,7 @@
 <span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  <span class="at">nmf_rank   =</span> <span class="dv">2</span><span class="sc">:</span><span class="dv">4</span></span>
 <span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>)</span>
 <span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>batch<span class="sc">$</span>consolidated</span></code></pre></div>
-<p>The batch driver is resilient (a failing cohort is recorded, not fatal) and resumable (already-completed cohorts are skipped). See the <em>Batch analysis</em> vignette.</p>
+<p>The batch driver is resilient (a failing cohort is recorded, not fatal) and resumable (verified checkpoints are reused). See the <em>Batch analysis</em> vignette.</p>
 </div>
 <div class="section level3">
 <h3 id="comparing-projecting-and-validating-factors">Comparing, projecting, and validating factors<a class="anchor" aria-label="anchor" href="#comparing-projecting-and-validating-factors"></a>
