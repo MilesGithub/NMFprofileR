@@ -38,7 +38,8 @@ NMFprofileR(
   rank_strategy = c("reuse", "refit", "direct"),
   activity_min_margin = 0,
   stability_sampling = c("subsample", "bootstrap"),
-  stability_threshold = 0.8
+  stability_threshold = 0.8,
+  lineage_threshold = NULL
 )
 }
 \arguments{
@@ -172,6 +173,7 @@ Kim-Park specificity markers (`NMF::extractFeatures`), leaving many genes
 unassigned. "normalized" selects the largest L1-normalized basis loading and omits zero rows and ties within 1e-12 in share. Changing this changes the primary scientific output.}
 
 \item{stability_sampling}{Subsample without replacement or bootstrap with replacement. Bootstrap ignores stability_frac.}
+\item{lineage_threshold}{Optional positive correlation cutoff up to one for nmf_lineage. NULL disables tracking.}
 \item{stability_threshold}{Minimum positive basis correlation for recovery, at most one.}
 \item{stability_nboot}{Integer. If greater than 0, factor stability is
 assessed for each rank by refitting on `stability_nboot` random subsamples
@@ -213,6 +215,7 @@ Invisibly, an S3 object of class `nmf_profile` (a list underneath, so
       the run, or `NULL` when `write_files = FALSE`.}
     \item{`failures`}{A data frame (columns `Rank`, `Reason`) of ranks whose
       NMF fit failed and were skipped; empty when every rank succeeded.}
+    \item{`lineage`}{Cross-rank relationships when enabled with at least two successful fits, otherwise NULL.}
     \item{`stability_draws`}{Per-rank resampling diagnostics when enabled.}
     \item{`stability`}{A named list (by rank) of per-factor stability tibbles,
       present only when `stability_nboot > 0` (otherwise an empty list).}
