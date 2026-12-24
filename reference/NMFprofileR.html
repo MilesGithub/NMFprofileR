@@ -15,7 +15,7 @@ visualizations and summary reports."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">NMFprofileR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -89,7 +89,8 @@ visualizations and summary reports.</p>
 <span>  rank_strategy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reuse"</span>, <span class="st">"refit"</span>, <span class="st">"direct"</span><span class="op">)</span>,</span>
 <span>  activity_min_margin <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  stability_sampling <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"subsample"</span>, <span class="st">"bootstrap"</span><span class="op">)</span>,</span>
-<span>  stability_threshold <span class="op">=</span> <span class="fl">0.8</span></span>
+<span>  stability_threshold <span class="op">=</span> <span class="fl">0.8</span>,</span>
+<span>  lineage_threshold <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -285,6 +286,9 @@ unassigned. "normalized" selects the largest L1-normalized basis loading and omi
 <dt id="arg-stability-sampling">stability_sampling<a class="anchor" aria-label="anchor" href="#arg-stability-sampling"></a></dt>
 <dd><p>Subsample without replacement or bootstrap with replacement. Bootstrap ignores stability_frac.</p></dd>
 
+<dt id="arg-lineage-threshold">lineage_threshold<a class="anchor" aria-label="anchor" href="#arg-lineage-threshold"></a></dt>
+<dd><p>Optional positive correlation cutoff up to one for nmf_lineage. NULL disables tracking.</p></dd>
+
 <dt id="arg-stability-threshold">stability_threshold<a class="anchor" aria-label="anchor" href="#arg-stability-threshold"></a></dt>
 <dd><p>Minimum positive basis correlation for recovery, at most one.</p></dd>
 
@@ -356,6 +360,9 @@ after any requested sequential survey. Check provenance$rank_fit_sources.</p></d
     <dt>`failures`</dt>
 <dd><p>A data frame (columns `Rank`, `Reason`) of ranks whose
       NMF fit failed and were skipped; empty when every rank succeeded.</p></dd>
+
+    <dt>`lineage`</dt>
+<dd><p>Cross-rank relationships when enabled with at least two successful fits, otherwise NULL.</p></dd>
 
     <dt>`stability_draws`</dt>
 <dd><p>Per-rank resampling diagnostics when enabled.</p></dd>

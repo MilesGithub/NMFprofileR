@@ -43,7 +43,8 @@ NMFprofileR(
   rank_strategy = c("reuse", "refit", "direct"),
   activity_min_margin = 0,
   stability_sampling = c("subsample", "bootstrap"),
-  stability_threshold = 0.8
+  stability_threshold = 0.8,
+  lineage_threshold = NULL
 )
 ```
 
@@ -245,6 +246,11 @@ NMFprofileR(
   Subsample without replacement or bootstrap with replacement. Bootstrap
   ignores stability_frac.
 
+- lineage_threshold:
+
+  Optional positive correlation cutoff up to one for nmf_lineage. NULL
+  disables tracking.
+
 - stability_threshold:
 
   Minimum positive basis correlation for recovery, at most one.
@@ -332,6 +338,11 @@ Elements:
 
   A data frame (columns \`Rank\`, \`Reason\`) of ranks whose NMF fit
   failed and were skipped; empty when every rank succeeded.
+
+- \`lineage\`:
+
+  Cross-rank relationships when enabled with at least two successful
+  fits, otherwise NULL.
 
 - \`stability_draws\`:
 

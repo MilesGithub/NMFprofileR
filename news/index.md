@@ -1,5 +1,15 @@
 # Changelog
 
+## NMFprofileR 0.8.0
+
+- Trace primary paths and secondary relationships between consecutive
+  ranks with nmf_lineage and nmf_lineage_plot. Report candidate splits,
+  merges, emergence, loss and persistence within uninterrupted rank
+  blocks.
+- Set lineage_threshold to enable pipeline exports, summary columns,
+  provenance and batch verification. Default runs leave tracking
+  disabled.
+
 ## NMFprofileR 0.7.0
 
 - Replace independent absolute best matches in nmf_stability with

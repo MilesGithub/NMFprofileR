@@ -42,6 +42,13 @@ results.
 - [`nmf_activity_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_activity_plot.md)
   : Plot sample activity or gene specificity
 
+## Multi-rank relationships
+
+- [`nmf_lineage()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_lineage.md)
+  : Trace factor relationships across consecutive NMF ranks
+- [`nmf_lineage_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_lineage_plot.md)
+  : Plot primary paths and secondary links across ranks
+
 ## Cross-run and validation
 
 Compare, project, and assess the stability of factors.
