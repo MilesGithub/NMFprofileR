@@ -19,6 +19,13 @@ reference:
   - nmf_sample_assignments
   - nmf_enrichment
   - nmf_rank_diagnostics
+- title: Factor activity and gene assignment
+  desc: Normalize factors, quantify sample activity, rank genes and visualize results.
+  contents:
+  - nmf_normalize
+  - nmf_activity
+  - nmf_gene_scores
+  - nmf_activity_plot
 - title: Cross-run and validation
   desc: Compare, project, and assess the stability of factors.
   contents:
