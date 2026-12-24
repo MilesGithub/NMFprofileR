@@ -4,6 +4,13 @@ template:
   bootstrap: 5
 
 reference:
+- title: Diagnostic figures
+  contents:
+  - nmf_rank_plot
+  - nmf_stability_plot
+  - nmf_confounder_plot
+  - nmf_match_plot
+  - nmf_validation_plot
 - title: Pipeline
   desc: The end-to-end orchestrator and batch driver.
   contents:

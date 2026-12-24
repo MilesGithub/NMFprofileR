@@ -92,6 +92,8 @@ jobs:
         run: |
           library(NMFprofileR)
           NMFprofileR:::run_holdout("holdout-results")
+          setwd("holdout-results")
+          source(system.file("examples", "diagnostics.R", package = "NMFprofileR"))
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-holdout
