@@ -11,6 +11,45 @@
 
 ---
 
+## Factor stability in 0.7.0
+
+Stability remains opt-in. To examine a preprocessed matrix at one rank:
+
+```r
+s <- nmf_stability(m, rank = 3, nboot = 30, sampling = "bootstrap",
+                   threshold = 0.8, seed = 123456, details = TRUE)
+s$summary
+s$draws
+```
+
+The default subsample retains 80% of samples without replacement, rounded down.
+It must retain more samples than the rank and leave at least one out.
+Bootstrap draws the original sample count with replacement. Preprocessing
+stays fixed. Each iteration uses separate seeds for sampling and fitting.
+The pipeline reuses its own full-data fit. Set `stability_nboot`,
+`stability_sampling` and `stability_threshold` there. Inspect
+`result$stability_draws[["3"]]` or `Summaries/Stability_Draws_Rank_k3.tsv`.
+Match is the refitted factor index. Factor identifies the reference.
+
+- **Stability** averages matched Pearson correlations of basis columns.
+  An optimal one-to-one assignment maximizes total positive correlation.
+  Unmatched factors, including undefined correlations, receive zero.
+  Failed refits are counted separately and prevent batch reuse.
+  This replaces independent maximum absolute correlations. Recompute
+  older estimates before comparing them to 0.7.0.
+- **Recovery** is the fraction of valid refits scoring at least the chosen
+  threshold. The default 0.8 is a configurable convention. The 95% Wilson
+  interval measures Monte Carlo uncertainty conditional on this cohort,
+  reference, settings and successful fits. It cannot establish external
+  replication. Score quantiles describe the spread of individual scores.
+  Thirty draws give coarse estimates, especially in the tails.
+- **Gene_Jaccard** compares exclusive L1-normalized gene sets regardless of
+  the enrichment method. Empty unions are undefined. **Activity_Rho**
+  compares sample activity shares by Spearman correlation over at least
+  three distinct sampled IDs with variable shares. Repeat draws of an ID
+  are averaged first. Both metrics average defined positive-match
+  comparisons only. Read Gene_N and Activity_N alongside recovery.
+
 ## Normalized activity and gene assignment in 0.6.0
 
 For a genes-by-factors basis W and factors-by-samples coefficients H, let
