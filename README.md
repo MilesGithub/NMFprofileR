@@ -634,3 +634,25 @@ retaining both solvers and every rule together for percentile 95% intervals.
 The 360 positive opportunities include repeated solver evaluations of
 180 planted links. This checks new synthetic draws under a related model.
 It cannot establish external biological replication or rank selection accuracy.
+
+## Diagnostic figures in 0.15.0
+
+Use existing results without refitting. Each function returns a ggplot.
+For example, load the pooled table from the synthetic holdout archive.
+
+```r
+p <- nmf_validation_plot(read.csv("holdout-results/pooled.csv"))
+ggplot2::ggsave("validation.pdf", plot = p, width = 10, height = 5)
+```
+
+| Input | Plot | Interpretation |
+|---|---|---|
+| Profile or rank diagnostics | `nmf_rank_plot(profile)` | Compare neighboring ranks within each metric |
+| Stability summary or profile | `nmf_stability_plot(stability)` | Recovery with conditional 95% Wilson intervals and failed refits |
+| Covariate table or conservation result with metadata | `nmf_confounder_plot(screen)` | Outlines mark review flags. Eta has no direction |
+| Conservation result | `nmf_match_plot(matches)` | Distinguish selected pairs from candidates above the correlation floor |
+| Holdout pooled table | `nmf_validation_plot(pooled)` | Compare three pooled scores on common scales |
+
+For many factors, increase the saved figure height or subset the summary
+before plotting. The gallery script in inst/examples/diagnostics.R combines
+illustrative inputs and measured synthetic validation results.
