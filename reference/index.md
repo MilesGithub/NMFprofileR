@@ -1,5 +1,18 @@
 # Package index
 
+## Diagnostic figures
+
+- [`nmf_rank_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_rank_plot.md)
+  : Visualize rank diagnostics
+- [`nmf_stability_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_stability_plot.md)
+  : Show recovery and uncertainty for each factor
+- [`nmf_confounder_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_confounder_plot.md)
+  : Review covariate associations
+- [`nmf_match_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_match_plot.md)
+  : Compare loading similarity with assignment overlap
+- [`nmf_validation_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_validation_plot.md)
+  : Display pooled synthetic holdout performance
+
 ## Pipeline
 
 The end-to-end orchestrator and batch driver.

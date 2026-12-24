@@ -709,7 +709,43 @@ planted links. This checks new synthetic draws under a related model. It
 cannot establish external biological replication or rank selection
 accuracy.
 
+## Diagnostic figures in 0.15.0
+
+Use existing results without refitting. Each function returns a ggplot.
+For example, load the pooled table from the synthetic holdout archive.
+
+``` r
+
+p <- nmf_validation_plot(read.csv("holdout-results/pooled.csv"))
+ggplot2::ggsave("validation.pdf", plot = p, width = 10, height = 5)
+```
+
+| Input | Plot | Interpretation |
+|----|----|----|
+| Profile or rank diagnostics | `nmf_rank_plot(profile)` | Compare neighboring ranks within each metric |
+| Stability summary or profile | `nmf_stability_plot(stability)` | Recovery with conditional 95% Wilson intervals and failed refits |
+| Covariate table or conservation result with metadata | `nmf_confounder_plot(screen)` | Outlines mark review flags. Eta has no direction |
+| Conservation result | `nmf_match_plot(matches)` | Distinguish selected pairs from candidates above the correlation floor |
+| Holdout pooled table | `nmf_validation_plot(pooled)` | Compare three pooled scores on common scales |
+
+For many factors, increase the saved figure height or subset the summary
+before plotting. The gallery script in inst/examples/diagnostics.R
+combines illustrative inputs and measured synthetic validation results.
+
 # Package index
+
+## Diagnostic figures
+
+- [`nmf_rank_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_rank_plot.md)
+  : Visualize rank diagnostics
+- [`nmf_stability_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_stability_plot.md)
+  : Show recovery and uncertainty for each factor
+- [`nmf_confounder_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_confounder_plot.md)
+  : Review covariate associations
+- [`nmf_match_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_match_plot.md)
+  : Compare loading similarity with assignment overlap
+- [`nmf_validation_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_validation_plot.md)
+  : Display pooled synthetic holdout performance
 
 ## Pipeline
 

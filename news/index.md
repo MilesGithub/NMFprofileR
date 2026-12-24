@@ -1,5 +1,11 @@
 # Changelog
 
+## NMFprofileR 0.15.0
+
+- Add editable ggplots for rank diagnostics, recovery intervals,
+  covariate flags, match selection and pooled validation. Analysis
+  defaults are unchanged.
+
 ## NMFprofileR 0.14.0
 
 - Freeze matching defaults and add a paired synthetic holdout with

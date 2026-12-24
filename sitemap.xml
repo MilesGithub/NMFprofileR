@@ -18,6 +18,7 @@
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_benchmark.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_coherence.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_coherence_plot.html</loc></url>
+<url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_confounder_plot.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_confounders.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_conservation.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_conservation_plot.html</loc></url>
@@ -27,14 +28,18 @@
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_lineage.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_lineage_plot.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_marker_genes.html</loc></url>
+<url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_match_plot.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_normalize.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_preprocess.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_project.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_rank_diagnostics.html</loc></url>
+<url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_rank_plot.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_robustness.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_robustness_plot.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_sample_assignments.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_stability.html</loc></url>
+<url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_stability_plot.html</loc></url>
+<url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_validation_plot.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/pipe.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/print.nmf_profile.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/run_nmf_batch.html</loc></url>
