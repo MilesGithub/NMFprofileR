@@ -34,6 +34,10 @@ reference:
   contents:
   - nmf_conservation
   - nmf_conservation_plot
+- title: Functional coherence
+  contents:
+  - nmf_coherence
+  - nmf_coherence_plot
 - title: Cross-run and validation
   desc: Compare, project, and assess the stability of factors.
   contents:

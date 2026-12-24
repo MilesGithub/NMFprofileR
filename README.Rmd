@@ -11,6 +11,57 @@
 
 ---
 
+## Functional coherence in 0.10.0
+
+Do factors with similar gene loadings also share enriched processes?
+Use saved profiles to answer this question without refitting or calling
+g:Profiler. Only primary basis queries are included. Pooled and marker
+queries stay separate.
+
+```r
+# Within a cohort, recompute primary paths from existing fits.
+paths <- nmf_coherence(profile, lineage_threshold = 0.7)
+
+# Across cohorts, reuse the selected fits and program assignments.
+profiles <- list(A = profile_a, B = profile_b, C = profile_c)
+groups <- nmf_conservation(profiles, ranks = 3)
+x <- nmf_coherence(profiles, groups)
+x$programs
+x$support
+nmf_coherence_plot(x, "similarity")
+nmf_coherence_plot(x, "support", top_n = 5)
+```
+
+**Coherence** is the mean pairwise Jaccard similarity of significant
+term sets within a path or conserved program. Terms match by source and
+accession. Two members sharing two terms out of five distinct terms score
+0.4. A completed empty query paired with a hit scores zero. Two empty
+queries have an undefined union ratio. Failed, skipped and unavailable
+queries are excluded. Always read Tested, Members and Informative_Pairs
+alongside the score. A singleton has no pairwise score.
+
+**Suggested annotations** require support from at least two members
+and a strict majority of those tested. Highest support wins, with ties
+broken by source and accession. Inspect all terms in support. Labels
+summarize enrichment evidence and cannot establish a biological mechanism.
+Missing support can reflect differences in power or the gene universe.
+
+**Optional GO grouping** uses a supplied named list of full annotation
+gene sets keyed by GO accession. Pass `go_sets = annotations` and
+`redundancy = 0.8`. Use a common organism, annotation release and gene
+universe. Terms are ordered globally by member support, best adjusted
+p-value and source-qualified ID. A term joins the first retained representative
+in its source with annotation Jaccard at or above the cutoff. Unmapped
+terms remain distinct. Each member votes once per group. Inspect dictionary
+and hits to trace grouped labels. This is annotation overlap, not ontology
+graph distance. Compare against ungrouped scores as a sensitivity check.
+
+Profiles must agree on organism, queried sources, correction, cutoff,
+basis method and known database versions. Check unknown versions and
+cohort backgrounds separately. Cross-cohort comparisons verify basis
+fingerprints. Set output_dir to a new directory to save six TSV tables
+and coherence.rds. No new significance tests are performed.
+
 ## Cross-cohort conservation in 0.9.0
 
 Compare one fitted rank per cohort without refitting or requesting enrichment.
