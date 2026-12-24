@@ -30,6 +30,10 @@ reference:
   contents:
   - nmf_lineage
   - nmf_lineage_plot
+- title: Cross-cohort conservation
+  contents:
+  - nmf_conservation
+  - nmf_conservation_plot
 - title: Cross-run and validation
   desc: Compare, project, and assess the stability of factors.
   contents:
