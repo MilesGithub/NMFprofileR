@@ -128,7 +128,7 @@ nmf_lineage_plot <- function(x) {
     ggplot2::geom_segment(data = e, ggplot2::aes(x = .data$x, y = .data$y,
       xend = .data$xend, yend = .data$yend, linetype = .data$Link),
       colour = "#527082") +
-    ggplot2::scale_linetype_manual(values = c(Primary = "solid", Secondary = "dashed")) +
+    (if (nrow(e)) ggplot2::scale_linetype_manual(values = c(Primary = "solid", Secondary = "dashed"))) +
     ggplot2::geom_point(data = n, ggplot2::aes(.data$Rank, .data$Path, fill = .data$Origin),
                         shape = 21, size = 7, colour = "#244354") +
     ggplot2::scale_fill_manual(values = c(boundary = "#DFE7EC", continuation = "#A0DAD5",
