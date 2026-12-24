@@ -71,13 +71,13 @@
 #'   rownames of `expression_data`: `"collapse_max"` (the default) keeps the
 #'   per-sample maximum across duplicate rows (the most expressed probe),
 #'   `"collapse_mean"` averages them, and `"error"` stops with a message.
-#' @param emit_marker_genes A logical value. If TRUE, in addition to the argmax
+#' @param emit_marker_genes A logical value. If TRUE, in addition to the primary
 #'   basis-gene assignment the pipeline also extracts factor-specific marker
 #'   genes (`NMF::extractFeatures`, Kim-Park specificity) and runs enrichment on
 #'   them, emitting `Marker_Genes_*` and `Marker_Enrichment_*` outputs alongside
-#'   the argmax results. Defaults to FALSE: markers are opt-in because computing
+#'   the primary results. Defaults to FALSE: markers are opt-in because computing
 #'   them runs a second g:Profiler query per rank (roughly doubling the network
-#'   work), which matters most for batch use. The argmax assignment is always the
+#'   work), which matters most for batch use. The selected basis method determines the
 #'   primary output. Regardless of this setting the return value always carries
 #'   the `marker_genes` and `enrichment$markers` elements (empty when FALSE).
 #' @param custom_theme An optional `ggplot2` theme object applied to the
@@ -117,12 +117,13 @@
 #'   input, and the heatmap grouping). `"argmax"` (the default) assigns every
 #'   gene to its dominant factor; `"specificity"` instead uses the sharper
 #'   Kim-Park specificity markers (`NMF::extractFeatures`), leaving many genes
-#'   unassigned. Changing this changes the primary scientific output.
+#'   unassigned. "normalized" selects the largest L1-normalized basis loading and omits zero rows and ties within 1e-12 in share. Changing this changes the primary scientific output.
 #' @param stability_nboot Integer. If greater than 0, factor stability is
 #'   assessed for each rank by refitting on `stability_nboot` random subsamples
 #'   of the samples (see [nmf_stability()]); a `Stability` column is added to
 #'   `consolidated_summary_df` and the per-rank tibbles are returned in
 #'   `$stability`. Defaults to 0 (off), as it multiplies the fitting cost.
+#' @param activity_min_margin Ambiguity threshold in [0,1] for normalized activity only.
 #' @param rank_strategy Use "reuse" to reuse compatible sequential rank survey fits
 #'   and fall back to direct fitting when unavailable. "refit" runs the survey
 #'   and fits again. "direct" skips the survey. Parallel runs always fit directly
@@ -141,10 +142,10 @@
 #'     \item{`rank_metrics`}{A data frame of quality metrics from the
 #'       `NMF::nmfEstimateRank` rank survey (empty if the survey failed).}
 #'     \item{`fits`}{A named list of the fitted `NMFfit` objects, keyed by rank.}
-#'     \item{`basis_genes`}{A named list of per-rank basis-gene tables (every
-#'       gene to its dominant factor, by argmax).}
+#'     \item{`basis_genes`}{A named list of per-rank basis-gene tables using the selected method.}
 #'     \item{`marker_genes`}{A named list of per-rank factor-specific marker-gene
 #'       tables (specificity-scored; only when `emit_marker_genes = TRUE`).}
+#'     \item{`activity`}{Per-rank contributions and summaries from nmf_activity().}
 #'     \item{`sample_assignments`}{A named list of per-rank sample-assignment
 #'       tables (sample to dominant factor, with silhouette widths).}
 #'     \item{`enrichment`}{A list with `per_factor`, `combined`, and `markers`
@@ -197,12 +198,14 @@ NMFprofileR <- function(
     nmf_cores = NULL,
     max_query_size = 10000,
     enrichment_cache = NULL,
-    basis_gene_method = c("argmax", "specificity"),
+    basis_gene_method = c("argmax", "specificity", "normalized"),
     stability_nboot = 0,
     stability_frac = 0.8,
-    rank_strategy = c("reuse", "refit", "direct")
+    rank_strategy = c("reuse", "refit", "direct"),
+    activity_min_margin = 0
 ) {
   rank_strategy <- match.arg(rank_strategy)
+  validate_activity_margin(activity_min_margin)
   if (!length(nmf_rank) || !is.numeric(nmf_rank) || any(!is.finite(nmf_rank)) ||
       any(nmf_rank < 1 | nmf_rank != floor(nmf_rank)) || anyDuplicated(nmf_rank)) {
     stop("nmf_rank must contain unique positive integers.", call. = FALSE)
@@ -311,6 +314,7 @@ NMFprofileR <- function(
   fits_by_rank <- list()
   basis_genes_by_rank <- list()
   marker_genes_by_rank <- list()
+  activity_by_rank <- list()
   sample_assignments_by_rank <- list()
   enrichment_status_by_rank <- list()
   enrichment_per_factor_by_rank <- list()
@@ -361,10 +365,16 @@ NMFprofileR <- function(
         W <- NMF::basis(nmf_result)
         H <- NMF::coef(nmf_result)
 
+        z <- nmf_normalize(W, H)
+        activity <- activity_from_normalized(z, activity_min_margin)
+        activity_by_rank[[as.character(k)]] <- activity
+
         # --- Assign genes to factors for the primary basis-gene output
         #     (argmax by default, or Kim-Park specificity markers). ---
         basis_genes_df <- if (identical(basis_gene_method, "specificity")) {
           nmf_marker_genes(nmf_result)
+        } else if (basis_gene_method == "normalized") {
+          normalized_genes(z$W)
         } else {
           nmf_basis_genes(nmf_result)
         }
@@ -399,7 +409,7 @@ NMFprofileR <- function(
 
         # Split into list
         basis_genes_list <- split(basis_genes_df$Gene, basis_genes_df$Factor)
-        log_line("Rank k=", k, ": fitted; ", nrow(W), " genes assigned to ", k, " factors.")
+        log_line("Rank k=", k, ": fitted; ", nrow(basis_genes_df), " genes assigned to ", k, " factors.")
 
         # --- Specificity-scored marker genes (additionally emitted alongside
         #     the argmax assignment; the argmax output is unchanged) ---
@@ -477,6 +487,14 @@ NMFprofileR <- function(
 
         # Save
         if (isTRUE(write_files)) {
+          readr::write_tsv(
+            activity$contributions,
+            file.path(dirs$sample_assignments, paste0("Activity_Rank_k", k, ".tsv"))
+          )
+          readr::write_tsv(
+            activity$summary,
+            file.path(dirs$sample_assignments, paste0("Activity_Summary_Rank_k", k, ".tsv"))
+          )
           readr::write_tsv(
             sample_assignments,
             file.path(dirs$sample_assignments, paste0("Sample_Assignments_Rank_k", k, ".tsv"))
@@ -592,6 +610,8 @@ NMFprofileR <- function(
       emit_marker_genes    = emit_marker_genes,
       stability_nboot      = stability_nboot,
       stability_frac       = stability_frac,
+      activity_normalization = "basis_L1",
+      activity_min_margin  = activity_min_margin,
       rank_strategy        = rank_strategy,
       rank_fit_sources     = paste(names(fit_sources), fit_sources, sep = "="),
       nmf_parallel         = nmf_parallel,
@@ -646,6 +666,7 @@ NMFprofileR <- function(
       basis_genes = basis_genes_by_rank,
       marker_genes = marker_genes_by_rank,
       sample_assignments = sample_assignments_by_rank,
+      activity = activity_by_rank,
       enrichment = list(
         per_factor = enrichment_per_factor_by_rank,
         combined   = enrichment_combined_by_rank,

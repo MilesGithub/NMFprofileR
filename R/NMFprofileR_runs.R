@@ -77,6 +77,8 @@ write_checkpoint <- function(path, key, id, result) {
       !isTRUE(result$provenance$output_complete)) return(FALSE)
   hashes <- output_hashes(root)
   required <- c("Summaries/Consolidated_Summary.tsv", "Summaries/Enrichment_Status.tsv",
+                paste0("Sample_Assignments/Activity_Rank_k", ranks, ".tsv"),
+                paste0("Sample_Assignments/Activity_Summary_Rank_k", ranks, ".tsv"),
                 basename(result$provenance$files$profile_bundle),
                 paste0("NMF_Core_Objects/NMF_Result_Object_Rank_k", ranks, ".rds"))
   if (anyNA(hashes) || !all(required %in% names(hashes))) return(FALSE)

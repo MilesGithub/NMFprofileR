@@ -16,6 +16,50 @@ consolidated summary and consensus maps.
 
 ------------------------------------------------------------------------
 
+## Normalized activity and gene assignment in 0.6.0
+
+For a genes-by-factors basis W and factors-by-samples coefficients H, let
+s be the column sums of W. Divide each nonzero basis column by its sum and
+multiply the corresponding row of H by the same sum. The product is unchanged.
+Each adjusted coefficient measures the factor's contribution to reconstructed
+expression summed over the retained genes. Divide by the sample total for
+relative activity. These shares describe the fitted expression scale and
+depend on filtering and rank. They do not estimate cell fractions.
+
+```r
+w <- rbind(A = c(3, 0), B = c(0, 3), shared = c(1, 1))
+h <- cbind(pure = c(1, 0), mixed = c(2, 3), equal = c(1, 1))
+a <- nmf_activity(w, h, min_margin = 0.25)
+a$summary
+nmf_activity_plot(a, "stacked")
+genes <- nmf_gene_scores(w, h, min_share = 0.25, top_n = 10)
+nmf_activity_plot(genes, "genes")
+```
+
+The mixed sample has shares 0.4 and 0.6. Its margin of 0.2 falls below the
+illustrative threshold. The equal sample has two effective factors and no
+winner. A zero-total sample has undefined shares and metrics. The default
+margin threshold is zero, with ties within 1e-12 always flagged. Normalized
+entropy divides Shannon entropy by log(rank), with zero for rank one.
+Factor_i refers to position i in the fit. Other plot types are `heatmap`,
+`activity` (share distributions) and `margin`.
+
+Each pipeline rank adds `result$activity[["2"]]` (here rank 2) and writes
+`Activity_Rank_k2.tsv` and `Activity_Summary_Rank_k2.tsv` in Sample_Assignments.
+Set `activity_min_margin` to flag close calls. Legacy sample assignments,
+silhouettes and consolidated sample percentages still use raw H. Compare
+labels by SampleID because the legacy table is sorted by factor.
+
+The default gene method remains `"argmax"`. Use `basis_gene_method = "normalized"`
+for exclusive assignments by largest normalized loading, excluding zero
+rows and tied shares. This changes enrichment inputs and heatmap groups.
+The Kim-Park option remains `"specificity"`. For overlapping sets, call
+`nmf_gene_scores(result$fits[["2"]])` on demand. Loading measures weight
+within a factor, share measures the fraction of a gene's normalized loadings
+attributed to that factor, and specificity is one minus normalized entropy
+across factors. A weak gene can be highly specific. Inspect both measures.
+The ranked table is separate from the primary enrichment workflow.
+
 ## Reproducible runs in 0.5.2
 
 The default `rank_strategy = "reuse"` reuses compatible sequential survey fits.
@@ -64,7 +108,7 @@ when upgrading. Inspect `result$enrichment$status` or
     seeded result.
 -   Composable, exported pipeline stages returning results in memory, and
     an `nmf_profile` result object.
--   Per-factor basis gene assignment (argmax or Kim-Park specificity)
+-   Per-factor basis gene assignment (argmax, normalized or Kim-Park specificity)
     plus specificity-scored marker genes.
 -   Batch processing across many cohorts (`run_nmf_batch()`) — resumable
     and consolidated into one tagged summary.
