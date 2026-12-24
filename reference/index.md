@@ -56,6 +56,13 @@ results.
 - [`nmf_conservation_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_conservation_plot.md)
   : Plot cross-cohort similarity or a program network
 
+## Functional coherence
+
+- [`nmf_coherence()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_coherence.md)
+  : Measure functional coherence of primary paths or conserved programs
+- [`nmf_coherence_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_coherence_plot.md)
+  : Visualize functional similarity or consensus term support
+
 ## Cross-run and validation
 
 Compare, project, and assess the stability of factors.
