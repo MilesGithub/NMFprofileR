@@ -275,9 +275,9 @@ generate_rank_plots <- function(k, nmf_result, sample_assignments, combined_gpro
     n_nb <- min(umap_n_neighbors, nrow(H_matrix_t) - 1L)
     set.seed(nmf_seed)
     umap_res <- uwot::umap(H_matrix_t, n_neighbors = n_nb)
-    umap_df <- as.data.frame(umap_res) %>%
-      `colnames<-`(c("UMAP1", "UMAP2")) %>%
-      dplyr::mutate(Dominant_Factor = .env$labels)
+    umap_df <- as.data.frame(umap_res)
+    names(umap_df) <- c("UMAP1", "UMAP2")
+    umap_df$Dominant_Factor <- labels
 
     suppressWarnings({
       umap_plot <- ggplot2::ggplot(umap_df, ggplot2::aes(x = .data$UMAP1, y = .data$UMAP2, color = .data$Dominant_Factor)) +
