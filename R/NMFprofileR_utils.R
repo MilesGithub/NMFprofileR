@@ -283,12 +283,15 @@ normalize_predict <- function(raw, expected_length, axis = c("features", "sample
 #'
 #' @noRd
 run_nmf_for_rank <- function(k, expr_matrix, method, nrun, seed, nmf_core_dir, file_prefix,
-                             write_files = TRUE, nmf_parallel = FALSE, n_cores = NULL) {
+                             write_files = TRUE, nmf_parallel = FALSE, n_cores = NULL, candidate = NULL) {
   cli::cli_alert_info("Running Consensus NMF (k={k}, nrun={nrun})...")
 
   # Fitting itself lives in the exported nmf_fit(); this wrapper adds disk output.
-  nmf_result <- nmf_fit(expr_matrix, rank = k, method = method, nrun = nrun, seed = seed,
-                        nmf_parallel = nmf_parallel, n_cores = n_cores)
+  nmf_result <- candidate
+  if (is.null(nmf_result)) {
+    nmf_result <- nmf_fit(expr_matrix, rank = k, method = method, nrun = nrun, seed = seed,
+                          nmf_parallel = nmf_parallel, n_cores = n_cores)
+  }
 
   if (!is.null(nmf_result) && isTRUE(write_files)) {
     save_path <- file.path(nmf_core_dir, paste0("NMF_Result_Object_Rank_k", k, ".rds"))

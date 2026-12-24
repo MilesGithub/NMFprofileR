@@ -16,7 +16,33 @@ consolidated summary and consensus maps.
 
 ------------------------------------------------------------------------
 
-## Interpreting results in 0.5.1
+## Reproducible runs in 0.5.2
+
+The default `rank_strategy = "reuse"` reuses compatible sequential survey fits.
+With four ranks and 20 starts this saves 80 additional starts when all four
+fits qualify. This is a count of requested starts, not a timing benchmark.
+Use `"refit"` for the previous two-pass workflow or `"direct"` to skip the
+survey, particularly with parallel fitting. The latter leaves rank metrics
+empty. Stability uses the reported fit as its reference in every mode.
+
+Inspect `result$provenance$rank_fit_sources` and
+`result$provenance$run_parameters` for actual fit origins, ordered expression
+fingerprints, filter contents hash, settings and software versions. Use a
+fresh output prefix for standalone runs. Keep the original inputs and a
+dependency lockfile for exact reproduction.
+
+Batch options must be named. The driver reuses a checkpoint only when
+the input, options, filter contents, recorded versions and output checksums
+match. Changed settings, legacy runs, failed ranks or unresolved service
+requests (including NULL responses) require a fresh attempt. Older results
+are retained. Use `batch$directories` or `Batch_Runs.tsv` to locate active
+outputs, including retries under `.nmf-checkpoints/`. Keep this directory
+with the batch. Do not run concurrent writers against the same batch.
+To refresh external annotations use `skip_existing = FALSE` and a new
+enrichment cache directory. A local checkpoint cannot detect a remote
+database update.
+
+## Interpreting enrichment results
 
 Supply unique, non-blank sample column names. Use a fresh output directory
 when upgrading. Inspect `result$enrichment$status` or
@@ -115,7 +141,7 @@ Run many cohorts and consolidate the results into one summary tagged by cohort:
     batch$consolidated
 
 The batch driver is resilient (a failing cohort is recorded, not fatal) and
-resumable (already-completed cohorts are skipped). See the *Batch analysis*
+resumable (verified checkpoints are reused). See the *Batch analysis*
 vignette.
 
 ### Comparing, projecting, and validating factors

@@ -1,3 +1,13 @@
+# NMFprofileR 0.5.2
+
+* Reuse compatible sequential survey fits by default. Added refit and direct
+  modes, reuse of stability references, and in-memory global plotting.
+* Track input and filtered matrix fingerprints, filter contents, preprocessing,
+  enrichment, stability and plotting options, software versions and fit origins.
+* Batch resumption validates completion and file checksums. Older output trees
+  remain intact. Batch_Runs.tsv identifies the current generation.
+* Detect cohort directory collisions before fitting and report partial failures.
+
 # NMFprofileR 0.5.1
 
 * Sample labels follow unique sample IDs through consensus silhouettes,
