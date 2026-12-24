@@ -45,10 +45,10 @@ nmf_enrichment(
 
 ## Value
 
-A list with two elements: \`per_factor\` (a list of \`gost\` result
-objects, one per factor, \`NULL\` where there were no results) and
-\`combined\` (a data frame of enrichment across the union of all factor
-genes).
+A list containing \`per_factor\` (a list of \`gost\` result objects, one
+per factor, \`NULL\` where there were no results) and \`combined\` (a
+data frame of enrichment across the union of all factor genes), and
+\`status\` (one row per request, including skipped queries).
 
 ## See also
 

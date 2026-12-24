@@ -285,7 +285,8 @@ Elements:
 - \`enrichment\`:
 
   A list with \`per_factor\`, \`combined\`, and \`markers\` named lists
-  of per-rank g:Profiler enrichment data frames.
+  of per-rank g:Profiler enrichment data frames, plus a \`status\`
+  table. Unavailable tests have NA counts in the summary.
 
 - \`nmf_rds\`:
 
