@@ -15,7 +15,7 @@ visualizations and summary reports."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">NMFprofileR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -83,10 +83,13 @@ visualizations and summary reports.</p>
 <span>  nmf_cores <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  max_query_size <span class="op">=</span> <span class="fl">10000</span>,</span>
 <span>  enrichment_cache <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  basis_gene_method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"argmax"</span>, <span class="st">"specificity"</span><span class="op">)</span>,</span>
+<span>  basis_gene_method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"argmax"</span>, <span class="st">"specificity"</span>, <span class="st">"normalized"</span><span class="op">)</span>,</span>
 <span>  stability_nboot <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  stability_frac <span class="op">=</span> <span class="fl">0.8</span>,</span>
-<span>  rank_strategy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reuse"</span>, <span class="st">"refit"</span>, <span class="st">"direct"</span><span class="op">)</span></span>
+<span>  rank_strategy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reuse"</span>, <span class="st">"refit"</span>, <span class="st">"direct"</span><span class="op">)</span>,</span>
+<span>  activity_min_margin <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  stability_sampling <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"subsample"</span>, <span class="st">"bootstrap"</span><span class="op">)</span>,</span>
+<span>  stability_threshold <span class="op">=</span> <span class="fl">0.8</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -193,13 +196,13 @@ per-sample maximum across duplicate rows (the most expressed probe),
 
 
 <dt id="arg-emit-marker-genes">emit_marker_genes<a class="anchor" aria-label="anchor" href="#arg-emit-marker-genes"></a></dt>
-<dd><p>A logical value. If TRUE, in addition to the argmax
+<dd><p>A logical value. If TRUE, in addition to the primary
 basis-gene assignment the pipeline also extracts factor-specific marker
 genes (`NMF::extractFeatures`, Kim-Park specificity) and runs enrichment on
 them, emitting `Marker_Genes_*` and `Marker_Enrichment_*` outputs alongside
-the argmax results. Defaults to FALSE: markers are opt-in because computing
+the primary results. Defaults to FALSE: markers are opt-in because computing
 them runs a second g:Profiler query per rank (roughly doubling the network
-work), which matters most for batch use. The argmax assignment is always the
+work), which matters most for batch use. The selected basis method determines the
 primary output. Regardless of this setting the return value always carries
 the `marker_genes` and `enrichment$markers` elements (empty when FALSE).</p></dd>
 
@@ -276,8 +279,14 @@ basis-gene output (the exported `Basis_Genes_*` tables, the enrichment
 input, and the heatmap grouping). `"argmax"` (the default) assigns every
 gene to its dominant factor; `"specificity"` instead uses the sharper
 Kim-Park specificity markers (`NMF::extractFeatures`), leaving many genes
-unassigned. Changing this changes the primary scientific output.</p></dd>
+unassigned. "normalized" selects the largest L1-normalized basis loading and omits zero rows and ties within 1e-12 in share. Changing this changes the primary scientific output.</p></dd>
 
+
+<dt id="arg-stability-sampling">stability_sampling<a class="anchor" aria-label="anchor" href="#arg-stability-sampling"></a></dt>
+<dd><p>Subsample without replacement or bootstrap with replacement. Bootstrap ignores stability_frac.</p></dd>
+
+<dt id="arg-stability-threshold">stability_threshold<a class="anchor" aria-label="anchor" href="#arg-stability-threshold"></a></dt>
+<dd><p>Minimum positive basis correlation for recovery, at most one.</p></dd>
 
 <dt id="arg-stability-nboot">stability_nboot<a class="anchor" aria-label="anchor" href="#arg-stability-nboot"></a></dt>
 <dd><p>Integer. If greater than 0, factor stability is
@@ -298,6 +307,10 @@ and fall back to direct fitting when unavailable. "refit" runs the survey
 and fits again. "direct" skips the survey. Parallel runs always fit directly
 after any requested sequential survey. Check provenance$rank_fit_sources.</p></dd>
 
+
+<dt id="arg-activity-min-margin">activity_min_margin<a class="anchor" aria-label="anchor" href="#arg-activity-min-margin"></a></dt>
+<dd><p>Ambiguity threshold in [0,1] for normalized activity only.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -314,12 +327,14 @@ after any requested sequential survey. Check provenance$rank_fit_sources.</p></d
 <dd><p>A named list of the fitted `NMFfit` objects, keyed by rank.</p></dd>
 
     <dt>`basis_genes`</dt>
-<dd><p>A named list of per-rank basis-gene tables (every
-      gene to its dominant factor, by argmax).</p></dd>
+<dd><p>A named list of per-rank basis-gene tables using the selected method.</p></dd>
 
     <dt>`marker_genes`</dt>
 <dd><p>A named list of per-rank factor-specific marker-gene
       tables (specificity-scored; only when `emit_marker_genes = TRUE`).</p></dd>
+
+    <dt>`activity`</dt>
+<dd><p>Per-rank contributions and summaries from nmf_activity().</p></dd>
 
     <dt>`sample_assignments`</dt>
 <dd><p>A named list of per-rank sample-assignment
@@ -341,6 +356,9 @@ after any requested sequential survey. Check provenance$rank_fit_sources.</p></d
     <dt>`failures`</dt>
 <dd><p>A data frame (columns `Rank`, `Reason`) of ranks whose
       NMF fit failed and were skipped; empty when every rank succeeded.</p></dd>
+
+    <dt>`stability_draws`</dt>
+<dd><p>Per-rank resampling diagnostics when enabled.</p></dd>
 
     <dt>`stability`</dt>
 <dd><p>A named list (by rank) of per-factor stability tibbles,

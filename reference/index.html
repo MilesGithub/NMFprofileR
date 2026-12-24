@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">NMFprofileR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -117,6 +117,43 @@
         </dt>
         <dd>Tidy NMF rank-selection diagnostics</dd>
       </dl></div><div class="section level2">
+      <h2 id="factor-activity-and-gene-assignment">Factor activity and gene assignment<a class="anchor" aria-label="anchor" href="#factor-activity-and-gene-assignment"></a></h2>
+
+      <div class="section-desc"><p>Normalize factors, quantify sample activity, rank genes and visualize results.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="nmf_normalize.html">nmf_normalize()</a></code>
+
+        </dt>
+        <dd>Normalize NMF factors and measure activity</dd>
+
+        <dt>
+
+          <code><a href="nmf_activity.html">nmf_activity()</a></code>
+
+        </dt>
+        <dd>Quantify normalized sample activity</dd>
+
+        <dt>
+
+          <code><a href="nmf_gene_scores.html">nmf_gene_scores()</a></code>
+
+        </dt>
+        <dd>Rank genes by normalized factor loading</dd>
+
+        <dt>
+
+          <code><a href="nmf_activity_plot.html">nmf_activity_plot()</a></code>
+
+        </dt>
+        <dd>Plot sample activity or gene specificity</dd>
+      </dl></div><div class="section level2">
       <h2 id="cross-run-and-validation">Cross-run and validation<a class="anchor" aria-label="anchor" href="#cross-run-and-validation"></a></h2>
 
       <div class="section-desc"><p>Compare, project, and assess the stability of factors.</p></div>
@@ -145,7 +182,7 @@
           <code><a href="nmf_stability.html">nmf_stability()</a></code>
 
         </dt>
-        <dd>Assess NMF factor stability by subsampling</dd>
+        <dd>Assess NMF factor stability by resampling</dd>
       </dl></div><div class="section level2">
       <h2 id="result-object">Result object<a class="anchor" aria-label="anchor" href="#result-object"></a></h2>
 

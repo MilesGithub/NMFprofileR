@@ -1,5 +1,24 @@
 # Changelog
 
+## NMFprofileR 0.7.0
+
+- Replace independent absolute best matches in nmf_stability with
+  optimal one-to-one positive Pearson matching. Stability scores change
+  definition. The clue package is now required.
+- Add full-size bootstrap, recovery rates with Wilson intervals, score
+  quantiles, gene Jaccard overlap and sample activity correlations.
+- Export individual draws, seeds and fit status. Reject invalid
+  subsample sizes and prevent checkpoint reuse after incomplete
+  resampling.
+
+## NMFprofileR 0.6.0
+
+- Add L1 basis normalization, continuous factor activity, ambiguity
+  metrics, per-rank activity exports and checkpoint validation.
+- Add optional normalized primary gene assignment and on-demand ranked,
+  overlapping gene sets with loading, share and entropy specificity.
+- Add activity and gene plots. Preserve legacy assignments by default.
+
 ## NMFprofileR 0.5.2
 
 - Reuse compatible sequential survey fits by default. Added refit and

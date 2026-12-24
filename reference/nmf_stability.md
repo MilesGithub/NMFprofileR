@@ -1,12 +1,10 @@
-# Assess NMF factor stability by subsampling
+# Assess NMF factor stability by resampling
 
-Quantifies how reproducible each factor is by refitting NMF on random
-subsets of the samples and measuring how well the resampled factors
-recover the reference factors (fitted on the full matrix). For each
-resample the basis loadings are correlated against the reference and
-each reference factor's best match is recorded; the per-factor stability
-is the mean of these best matches across resamples (1 = perfectly
-reproducible).
+Globally match factors one-to-one by positive Pearson correlation of
+gene loadings. Unmatched factors score zero. Failed fits are counted
+separately. Gene overlap uses normalized exclusive assignments. Activity
+concordance uses Spearman correlation of relative activity on distinct
+sampled subjects.
 
 ## Usage
 
@@ -20,7 +18,10 @@ nmf_stability(
   nboot = 30,
   subsample_frac = 0.8,
   nmf_parallel = FALSE,
-  n_cores = NULL
+  n_cores = NULL,
+  sampling = c("subsample", "bootstrap"),
+  threshold = 0.8,
+  details = FALSE
 )
 ```
 
@@ -28,34 +29,49 @@ nmf_stability(
 
 - expr_matrix:
 
-  A preprocessed, non-negative numeric matrix (genes x samples), as from
-  \[nmf_preprocess()\].
+  Preprocessed genes-by-samples matrix.
 
 - rank:
 
-  The factorization rank (integer).
+  Positive integer factorization rank.
 
 - method, nrun, seed:
 
-  Passed to \[nmf_fit()\] for every fit.
+  Fit settings and base seed for independent draw and fit seeds.
 
 - nboot:
 
-  Number of subsampling iterations (default 30).
+  Number of random refits.
 
 - subsample_frac:
 
-  Fraction of samples drawn (without replacement) in each iteration
-  (default 0.8).
+  Fraction retained without replacement, ignored for bootstrap.
 
 - nmf_parallel, n_cores:
 
-  Passed to \[nmf_fit()\].
+  Parallel fit settings passed to nmf_fit.
+
+- sampling:
+
+  Subsample without replacement or bootstrap the full sample count with
+  replacement.
+
+- threshold:
+
+  Positive minimum matched correlation for recovery, at most one.
+
+- details:
+
+  Return both summary and iteration-level draws if TRUE.
 
 ## Value
 
-A tibble with columns \`Factor\` and \`Stability\` (mean best-match
-correlation across resamples), one row per reference factor.
+A factor tibble or a list with summary and draws. Stability is the mean
+score across valid refits. Score quantiles describe the empirical
+distribution. Recovery bounds are 95 percent Wilson intervals for
+resampling probability conditional on the observed data, reference fit
+and successful refitting. Gene_N and Activity_N count defined
+comparisons among positive matches.
 
 ## See also
 

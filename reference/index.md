@@ -28,6 +28,20 @@ Individual, in-memory pipeline steps.
 - [`nmf_rank_diagnostics()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_rank_diagnostics.md)
   : Tidy NMF rank-selection diagnostics
 
+## Factor activity and gene assignment
+
+Normalize factors, quantify sample activity, rank genes and visualize
+results.
+
+- [`nmf_normalize()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_normalize.md)
+  : Normalize NMF factors and measure activity
+- [`nmf_activity()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_activity.md)
+  : Quantify normalized sample activity
+- [`nmf_gene_scores()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_gene_scores.md)
+  : Rank genes by normalized factor loading
+- [`nmf_activity_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_activity_plot.md)
+  : Plot sample activity or gene specificity
+
 ## Cross-run and validation
 
 Compare, project, and assess the stability of factors.
@@ -37,7 +51,7 @@ Compare, project, and assess the stability of factors.
 - [`nmf_project()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_project.md)
   : Project new samples onto learned NMF factors
 - [`nmf_stability()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_stability.md)
-  : Assess NMF factor stability by subsampling
+  : Assess NMF factor stability by resampling
 
 ## Result object
 

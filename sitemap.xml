@@ -12,10 +12,14 @@
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/align_factors.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/example_expression_data.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/index.html</loc></url>
+<url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_activity.html</loc></url>
+<url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_activity_plot.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_basis_genes.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_enrichment.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_fit.html</loc></url>
+<url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_gene_scores.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_marker_genes.html</loc></url>
+<url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_normalize.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_preprocess.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_project.html</loc></url>
 <url><loc>https://milesgithub.github.io/NMFprofileR/reference/nmf_rank_diagnostics.html</loc></url>
