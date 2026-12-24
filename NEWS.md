@@ -1,3 +1,9 @@
+# NMFprofileR 0.14.0
+
+* Freeze matching defaults and add a paired synthetic holdout with unequal cohort
+  sizes, independent batch allocation and stratified bootstrap F1 contrasts.
+  No changes to production analysis or historical results.
+
 # NMFprofileR 0.13.0
 
 * Add opt-in adaptive cross-cohort matching with joint gene-label permutations,
