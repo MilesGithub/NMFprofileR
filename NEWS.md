@@ -1,3 +1,11 @@
+# NMFprofileR 0.10.0
+
+* Compare primary enrichment results across ranks and conserved programs
+  with nmf_coherence. Report member coverage, pairwise Jaccard scores,
+  term support and majority annotations.
+* Add optional annotation-based GO reduction, a term dictionary, two
+  plot modes and offline exports. Preserve existing analysis defaults.
+
 # NMFprofileR 0.9.0
 
 * Add nmf_conservation for cohort-exclusive complete-linkage matching,
