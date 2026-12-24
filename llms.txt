@@ -16,6 +16,66 @@ consolidated summary and consensus maps.
 
 ------------------------------------------------------------------------
 
+## Paired robustness experiments in 0.12.0
+
+``` r
+
+x <- nmf_robustness(output_dir = "robustness-results")
+x$summary
+x$differences
+x$link_summary
+nmf_robustness_plot(x)
+nmf_robustness_plot(x, "thresholds")
+```
+
+The default experiment fits two methods at planted ranks 3 and 5 with 48
+samples per cohort, five independent cohort pairs per rank, ten
+scenarios and two starts per fit. The same matrices and fit seeds are
+used for both methods. Each rank and replicate reuses random draws
+across scenarios. There are 400 fits. The link cutoff sweep reuses those
+fits. For a quick run set ranks = 3, replicates = 2 and scenarios =
+c(“baseline”, “weak”). Use nmf_benchmark separately to study
+misspecified ranks.
+
+| Scenario | Change from baseline |
+|----|----|
+| baseline | Rank k, 2k disjoint 12-gene blocks, k-1 shared programs |
+| overlap | Add 75% of the next block to each program before jitter |
+| correlated | Replace activity 2 by 90% activity 1 plus 10% activity 2 |
+| weak | Multiply activity 1 by 0.15 |
+| rare | Retain activity 1 in a random 10% of samples, rounded |
+| noise | Increase exponential noise multiplier from 0.25 to 3 |
+| batch | Add six times mean signal to every fourth gene in a sample subset associated with program 1 |
+| drift | Replace four of twelve markers per shared program in cohort B |
+| combined | Apply all seven stressors together |
+| null | No shared programs, otherwise baseline generation |
+
+As in the original benchmark, loadings have a 0.035 background and
+uniform multiplicative jitter from 0.75 to 1.25 before L1 normalization.
+Independent unit-rate exponential activities receive rotating two-unit
+boosts. Noise is scaled by mean pre-batch signal. The batch subset
+combines samples boosted for program 1 and every fourth sample. Both
+cohorts share this technical effect. The combined case applies
+correlation before attenuation and rarity. Ranks change the number of
+genes as well as the true dimension.
+
+Recovery uses one-to-one positive Pearson matching to the planted basis
+at the chosen truth cutoff. Target tracks program 1 separately.
+Activity_MAE compares true and matched relative activities before
+thresholding, with unmatched estimates set to zero. Error is relative
+Frobenius error. The link analysis uses complete linkage across cohorts.
+A predicted pair counts as correct only if both factors recover the same
+planted identity. Recall is undefined under the null and precision is
+undefined without predictions.
+
+Each complete replicate contributes one pair average. Delta is Brunet
+minus Lee recovery on complete matched replicates. Standard errors are
+sample SD divided by the square root of the reported metric count. Five
+replicates are exploratory. Scores across cutoffs and scenarios are
+paired, so pooling those cells as independent observations would
+overstate precision. The workflow archives tables, the RDS bundle and
+two vector PDF figures.
+
 ## Synthetic validation in 0.11.0
 
 Run a small, offline experiment with known truth. A second run with no
@@ -624,6 +684,10 @@ results.
 
 - [`nmf_benchmark()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_benchmark.md)
   : Benchmark factor recovery and interpretation on synthetic cohorts
+- [`nmf_robustness()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_robustness.md)
+  : Stress-test NMF on paired synthetic cohorts
+- [`nmf_robustness_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_robustness_plot.md)
+  : Plot recovery or link sensitivity in a robustness experiment
 
 ## Cross-run and validation
 

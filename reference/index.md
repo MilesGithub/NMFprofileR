@@ -67,6 +67,10 @@ results.
 
 - [`nmf_benchmark()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_benchmark.md)
   : Benchmark factor recovery and interpretation on synthetic cohorts
+- [`nmf_robustness()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_robustness.md)
+  : Stress-test NMF on paired synthetic cohorts
+- [`nmf_robustness_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_robustness_plot.md)
+  : Plot recovery or link sensitivity in a robustness experiment
 
 ## Cross-run and validation
 
