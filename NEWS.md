@@ -1,3 +1,11 @@
+# NMFprofileR 0.12.0
+
+* Compare Brunet and Lee across paired synthetic perturbations and planted
+  ranks. Track recovery, target sensitivity, activity errors, method
+  differences and cross-cohort link precision and recall at multiple cutoffs.
+* Add vector PDF figures and a dedicated robustness job with archived results.
+  Existing benchmark and analysis defaults are unchanged.
+
 # NMFprofileR 0.11.0
 
 * Add nmf_benchmark for seeded offline validation of recovery, assignments,
