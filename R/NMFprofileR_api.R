@@ -558,27 +558,27 @@ nmf_project <- function(fit, newdata, n_iter = 200L, tol = 1e-6) {
   out
 }
 
-#' Assess NMF factor stability by subsampling
+#' Assess NMF factor stability by resampling
 #'
-#' Quantifies how reproducible each factor is by refitting NMF on random subsets
-#' of the samples and measuring how well the resampled factors recover the
-#' reference factors (fitted on the full matrix). For each resample the basis
-#' loadings are correlated against the reference and each reference factor's best
-#' match is recorded; the per-factor stability is the mean of these best matches
-#' across resamples (1 = perfectly reproducible).
+#' Globally match factors one-to-one by positive Pearson correlation of gene
+#' loadings. Unmatched factors score zero. Failed fits are counted separately.
+#' Gene overlap uses normalized exclusive assignments. Activity concordance
+#' uses Spearman correlation of relative activity on distinct sampled subjects.
 #'
-#' @param expr_matrix A preprocessed, non-negative numeric matrix (genes x
-#'   samples), as from [nmf_preprocess()].
-#' @param rank The factorization rank (integer).
-#' @param method,nrun,seed Passed to [nmf_fit()] for every fit.
-#' @param nboot Number of subsampling iterations (default 30).
-#' @param subsample_frac Fraction of samples drawn (without replacement) in each
-#'   iteration (default 0.8).
-#' @param nmf_parallel,n_cores Passed to [nmf_fit()].
-#'
-#' @return A tibble with columns `Factor` and `Stability` (mean best-match
-#'   correlation across resamples), one row per reference factor.
-#' @seealso [nmf_fit()], [nmf_rank_diagnostics()]
+#' @param expr_matrix Preprocessed genes-by-samples matrix.
+#' @param rank Positive integer factorization rank.
+#' @param method,nrun,seed Fit settings and base seed for independent draw and fit seeds.
+#' @param nboot Number of random refits.
+#' @param subsample_frac Fraction retained without replacement, ignored for bootstrap.
+#' @param nmf_parallel,n_cores Parallel fit settings passed to nmf_fit.
+#' @param sampling Subsample without replacement or bootstrap the full sample count with replacement.
+#' @param threshold Positive minimum matched correlation for recovery, at most one.
+#' @param details Return both summary and iteration-level draws if TRUE.
+#' @return A factor tibble or a list with summary and draws. Stability is the mean
+#'   score across valid refits. Score quantiles describe the empirical distribution.
+#'   Recovery bounds are 95 percent Wilson intervals for resampling probability
+#'   conditional on the observed data, reference fit and successful refitting.
+#'   Gene_N and Activity_N count defined comparisons among positive matches.
 #' @export
 #'
 #' @examples
@@ -589,49 +589,15 @@ nmf_project <- function(fit, newdata, n_iter = 200L, tol = 1e-6) {
 #' }
 nmf_stability <- function(expr_matrix, rank, method = "brunet", nrun = 10, seed = 123456,
                           nboot = 30, subsample_frac = 0.8,
-                          nmf_parallel = FALSE, n_cores = NULL) {
-  ref_fit <- nmf_fit(expr_matrix, rank = rank, method = method, nrun = nrun, seed = seed,
-                     nmf_parallel = nmf_parallel, n_cores = n_cores)
-  stability_from_fit(ref_fit, expr_matrix, rank, method, nrun, seed, nboot,
-                     subsample_frac, nmf_parallel, n_cores)
-}
-
-stability_from_fit <- function(ref_fit, expr_matrix, rank, method, nrun, seed, nboot,
-                               subsample_frac, nmf_parallel, n_cores) {
-  factor_names <- paste0("Factor_", seq_len(rank))
-  na_result <- tibble::tibble(Factor = factor_names, Stability = NA_real_)
-
-  if (is.null(ref_fit)) {
-    cli::cli_alert_warning("Reference fit failed; returning NA stability.")
-    return(na_result)
-  }
-  W_ref <- NMF::basis(ref_fit)
-
-  n_samples <- ncol(expr_matrix)
-  size <- max(rank + 1L, floor(subsample_frac * n_samples))
-  if (size >= n_samples) {
-    cli::cli_alert_warning("subsample_frac leaves no samples out; stability is uninformative.")
-  }
-
-  best_per_boot <- vector("list", nboot)
-  for (b in seq_len(nboot)) {
-    set.seed(seed + b)
-    cols <- sample.int(n_samples, size = min(size, n_samples))
-    fit_b <- nmf_fit(expr_matrix[, cols, drop = FALSE], rank = rank, method = method,
-                     nrun = nrun, seed = seed, nmf_parallel = nmf_parallel, n_cores = n_cores)
-    if (is.null(fit_b)) next
-    W_b <- NMF::basis(fit_b)
-    shared <- intersect(rownames(W_ref), rownames(W_b))
-    if (length(shared) < 2) next
-    cormat <- abs(stats::cor(W_ref[shared, , drop = FALSE], W_b[shared, , drop = FALSE]))
-    best_per_boot[[b]] <- apply(cormat, 1, max)   # best match per reference factor
-  }
-
-  best_per_boot <- best_per_boot[!vapply(best_per_boot, is.null, logical(1))]
-  if (length(best_per_boot) == 0) return(na_result)
-
-  stability <- rowMeans(do.call(cbind, best_per_boot))
-  tibble::tibble(Factor = factor_names, Stability = as.numeric(stability))
+                          nmf_parallel = FALSE, n_cores = NULL,
+                          sampling = c("subsample", "bootstrap"), threshold = 0.8,
+                          details = FALSE) {
+  sampling <- match.arg(sampling)
+  validate_stability(ncol(expr_matrix), rank, nboot, subsample_frac, seed, sampling, threshold)
+  ref_fit <- nmf_fit(expr_matrix, rank, method, nrun, seed, nmf_parallel, n_cores)
+  result <- stability_from_fit(ref_fit, expr_matrix, rank, method, nrun, seed, nboot,
+                               subsample_frac, nmf_parallel, n_cores, sampling, threshold)
+  if (isTRUE(details)) result else result$summary
 }
 
 #' Run NMFprofileR over many cohorts and consolidate the results

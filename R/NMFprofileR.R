@@ -118,6 +118,8 @@
 #'   gene to its dominant factor; `"specificity"` instead uses the sharper
 #'   Kim-Park specificity markers (`NMF::extractFeatures`), leaving many genes
 #'   unassigned. "normalized" selects the largest L1-normalized basis loading and omits zero rows and ties within 1e-12 in share. Changing this changes the primary scientific output.
+#' @param stability_sampling Subsample without replacement or bootstrap with replacement. Bootstrap ignores stability_frac.
+#' @param stability_threshold Minimum positive basis correlation for recovery, at most one.
 #' @param stability_nboot Integer. If greater than 0, factor stability is
 #'   assessed for each rank by refitting on `stability_nboot` random subsamples
 #'   of the samples (see [nmf_stability()]); a `Stability` column is added to
@@ -157,6 +159,7 @@
 #'       the run, or `NULL` when `write_files = FALSE`.}
 #'     \item{`failures`}{A data frame (columns `Rank`, `Reason`) of ranks whose
 #'       NMF fit failed and were skipped; empty when every rank succeeded.}
+#'     \item{`stability_draws`}{Per-rank resampling diagnostics when enabled.}
 #'     \item{`stability`}{A named list (by rank) of per-factor stability tibbles,
 #'       present only when `stability_nboot > 0` (otherwise an empty list).}
 #'     \item{`runtime`}{A `difftime` giving the total pipeline runtime.}
@@ -202,10 +205,16 @@ NMFprofileR <- function(
     stability_nboot = 0,
     stability_frac = 0.8,
     rank_strategy = c("reuse", "refit", "direct"),
-    activity_min_margin = 0
+    activity_min_margin = 0,
+    stability_sampling = c("subsample", "bootstrap"),
+    stability_threshold = 0.8
 ) {
   rank_strategy <- match.arg(rank_strategy)
   validate_activity_margin(activity_min_margin)
+  stability_sampling <- match.arg(stability_sampling)
+  if (!is.numeric(stability_nboot) || length(stability_nboot) != 1L ||
+      !is.finite(stability_nboot) || stability_nboot < 0)
+    stop("stability_nboot must be a nonnegative integer.")
   if (!length(nmf_rank) || !is.numeric(nmf_rank) || any(!is.finite(nmf_rank)) ||
       any(nmf_rank < 1 | nmf_rank != floor(nmf_rank)) || anyDuplicated(nmf_rank)) {
     stop("nmf_rank must contain unique positive integers.", call. = FALSE)
@@ -236,6 +245,10 @@ NMFprofileR <- function(
     on_duplicate_genes = on_duplicate_genes,
     variance_scale = variance_scale
   )
+  if (stability_nboot > 0) {
+    validate_stability(ncol(expr_matrix), max(nmf_rank), stability_nboot, stability_frac,
+                       nmf_seed, stability_sampling, stability_threshold)
+  }
   final_nmf_genes <- rownames(expr_matrix)
   cli::cli_alert_info("Final matrix for NMF: {nrow(expr_matrix)} genes x {ncol(expr_matrix)} samples.")
 
@@ -320,6 +333,7 @@ NMFprofileR <- function(
   enrichment_per_factor_by_rank <- list()
   enrichment_combined_by_rank <- list()
   marker_enrichment_by_rank <- list()
+  stability_draws <- list()
   stability_by_rank <- list()     # per-rank factor stability (P11)
   failed_ranks <- integer(0)      # ranks whose NMF fit failed (P5)
   failure_reasons <- character(0)
@@ -390,20 +404,18 @@ NMFprofileR <- function(
 
         # --- Factor stability by subsampling (opt-in, P11) ---
         if (stability_nboot > 0) {
-          stab <- tryCatch(
-            stability_from_fit(nmf_result, expr_matrix, rank = k, method = nmf_method, nrun = nmf_nrun,
-                          seed = nmf_seed, nboot = stability_nboot,
-                          subsample_frac = stability_frac,
-                          nmf_parallel = nmf_parallel, n_cores = nmf_cores),
-            error = function(e) {
-              cli::cli_alert_warning("Stability estimation failed for k={k}: {conditionMessage(e)}")
-              NULL
-            }
-          )
-          if (is.null(stab) || anyNA(stab$Stability)) output_complete <- FALSE
-          if (!is.null(stab)) {
-            stab$Rank <- k
-            stability_by_rank[[as.character(k)]] <- stab
+          reliability <- stability_from_fit(
+            nmf_result, expr_matrix, k, nmf_method, nmf_nrun, nmf_seed,
+            stability_nboot, stability_frac, nmf_parallel, nmf_cores,
+            stability_sampling, stability_threshold)
+          stab <- reliability$summary
+          if (any(stab$Failed_Refits > 0)) output_complete <- FALSE
+          stab$Rank <- k
+          stability_by_rank[[as.character(k)]] <- stab
+          stability_draws[[as.character(k)]] <- reliability$draws
+          if (isTRUE(write_files)) {
+            readr::write_tsv(reliability$draws,
+              file.path(dirs$summaries, paste0("Stability_Draws_Rank_k", k, ".tsv")))
           }
         }
 
@@ -610,6 +622,9 @@ NMFprofileR <- function(
       emit_marker_genes    = emit_marker_genes,
       stability_nboot      = stability_nboot,
       stability_frac       = stability_frac,
+      stability_sampling   = stability_sampling,
+      stability_threshold  = stability_threshold,
+      stability_matching   = "positive_pearson_LSAP",
       activity_normalization = "basis_L1",
       activity_min_margin  = activity_min_margin,
       rank_strategy        = rank_strategy,
@@ -676,6 +691,7 @@ NMFprofileR <- function(
       nmf_rds = nmf_rds_paths,
       failures = failures,
       stability = stability_by_rank,
+      stability_draws = stability_draws,
       output_dirs = if (isTRUE(write_files)) dirs else NULL,
       runtime = runtime,
       provenance = provenance

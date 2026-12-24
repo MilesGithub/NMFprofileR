@@ -9,7 +9,7 @@ filter_hash <- function(path) {
 }
 
 run_versions <- function() {
-  packages <- c("NMFprofileR", "NMF", "gprofiler2", "cluster", "uwot", "ComplexHeatmap")
+  packages <- c("clue", "NMFprofileR", "NMF", "gprofiler2", "cluster", "uwot", "ComplexHeatmap")
   versions <- vapply(packages, function(pkg) as.character(utils::packageVersion(pkg)),
                      character(1))
   c(R = R.version.string, platform = R.version$platform, versions)
@@ -81,6 +81,8 @@ write_checkpoint <- function(path, key, id, result) {
                 paste0("Sample_Assignments/Activity_Summary_Rank_k", ranks, ".tsv"),
                 basename(result$provenance$files$profile_bundle),
                 paste0("NMF_Core_Objects/NMF_Result_Object_Rank_k", ranks, ".rds"))
+  if (isTRUE(result$provenance$run_parameters$stability_nboot > 0))
+    required <- c(required, paste0("Summaries/Stability_Draws_Rank_k", ranks, ".tsv"))
   if (anyNA(hashes) || !all(required %in% names(hashes))) return(FALSE)
   tmp <- tempfile(tmpdir = dirname(path))
   on.exit(unlink(tmp), add = TRUE)

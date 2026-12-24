@@ -2,7 +2,7 @@
 % Please edit documentation in R/NMFprofileR_api.R
 \name{nmf_stability}
 \alias{nmf_stability}
-\title{Assess NMF factor stability by subsampling}
+\title{Assess NMF factor stability by resampling}
 \usage{
 nmf_stability(
   expr_matrix,
@@ -13,35 +13,35 @@ nmf_stability(
   nboot = 30,
   subsample_frac = 0.8,
   nmf_parallel = FALSE,
-  n_cores = NULL
+  n_cores = NULL,
+  sampling = c("subsample", "bootstrap"),
+  threshold = 0.8,
+  details = FALSE
 )
 }
 \arguments{
-\item{expr_matrix}{A preprocessed, non-negative numeric matrix (genes x
-samples), as from [nmf_preprocess()].}
-
-\item{rank}{The factorization rank (integer).}
-
-\item{method, nrun, seed}{Passed to [nmf_fit()] for every fit.}
-
-\item{nboot}{Number of subsampling iterations (default 30).}
-
-\item{subsample_frac}{Fraction of samples drawn (without replacement) in each
-iteration (default 0.8).}
-
-\item{nmf_parallel, n_cores}{Passed to [nmf_fit()].}
+\item{expr_matrix}{Preprocessed genes-by-samples matrix.}
+\item{rank}{Positive integer factorization rank.}
+\item{method, nrun, seed}{Fit settings and base seed for independent draw and fit seeds.}
+\item{nboot}{Number of random refits.}
+\item{subsample_frac}{Fraction retained without replacement, ignored for bootstrap.}
+\item{nmf_parallel, n_cores}{Parallel fit settings passed to nmf_fit.}
+\item{sampling}{Subsample without replacement or bootstrap the full sample count with replacement.}
+\item{threshold}{Positive minimum matched correlation for recovery, at most one.}
+\item{details}{Return both summary and iteration-level draws if TRUE.}
 }
 \value{
-A tibble with columns `Factor` and `Stability` (mean best-match
-  correlation across resamples), one row per reference factor.
+A factor tibble or a list with summary and draws. Stability is the mean
+  score across valid refits. Score quantiles describe the empirical distribution.
+  Recovery bounds are 95 percent Wilson intervals for resampling probability
+  conditional on the observed data, reference fit and successful refitting.
+  Gene_N and Activity_N count defined comparisons among positive matches.
 }
 \description{
-Quantifies how reproducible each factor is by refitting NMF on random subsets
-of the samples and measuring how well the resampled factors recover the
-reference factors (fitted on the full matrix). For each resample the basis
-loadings are correlated against the reference and each reference factor's best
-match is recorded; the per-factor stability is the mean of these best matches
-across resamples (1 = perfectly reproducible).
+Globally match factors one-to-one by positive Pearson correlation of gene
+loadings. Unmatched factors score zero. Failed fits are counted separately.
+Gene overlap uses normalized exclusive assignments. Activity concordance
+uses Spearman correlation of relative activity on distinct sampled subjects.
 }
 \examples{
 \dontrun{

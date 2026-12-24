@@ -99,10 +99,14 @@ test_that("real direct fits resume only after complete disk output", {
     .package = "NMFprofileR"
   )
   run <- function() run_nmf_batch(list(pilot = x), out, nmf_rank = 2, nmf_nrun = 2,
+    stability_nboot = 2,
     expression_threshold = 0, variance_quantile = 0, rank_strategy = "direct",
     on_error = "stop")
   first <- run()
   expect_equal(nrow(first$consolidated), 2L)
+  draws <- file.path(first$directories["pilot"], "Summaries", "Stability_Draws_Rank_k2.tsv")
+  expect_equal(nrow(utils::read.delim(draws)), 4L)
+  expect_equal(first$consolidated$Valid_Refits, c(2, 2))
   again <- run()
   expect_identical(again$skipped, "pilot")
   expect_equal(first$consolidated, again$consolidated)
