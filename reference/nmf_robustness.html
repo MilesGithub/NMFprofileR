@@ -9,7 +9,7 @@ planted rank. Reuse the same inputs for all comparison thresholds."></head><body
 
     <a class="navbar-brand me-2" href="../index.html">NMFprofileR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,7 +49,7 @@ planted rank. Reuse the same inputs for all comparison thresholds.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">nmf_robustness</span><span class="op">(</span>samples <span class="op">=</span> <span class="fl">48L</span>, ranks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3L</span>, <span class="fl">5L</span><span class="op">)</span>, replicates <span class="op">=</span> <span class="fl">5L</span>,</span>
 <span>  scenarios <span class="op">=</span> <span class="cn">NULL</span>, methods <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"brunet"</span>, <span class="st">"lee"</span><span class="op">)</span>, nrun <span class="op">=</span> <span class="fl">2L</span>,</span>
 <span>  recovery <span class="op">=</span> <span class="fl">0.7</span>, thresholds <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">0.7</span>, <span class="fl">0.9</span><span class="op">)</span>,</span>
-<span>  seed <span class="op">=</span> <span class="fl">123456L</span>, output_dir <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+<span>  seed <span class="op">=</span> <span class="fl">123456L</span>, output_dir <span class="op">=</span> <span class="cn">NULL</span>, adaptive_nperm <span class="op">=</span> <span class="fl">0L</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -83,6 +83,9 @@ rare, noise, batch, drift, combined and null. NULL selects all.</p></dd>
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
 <dd><p>Nonnegative base seed.</p></dd>
+
+<dt id="arg-adaptive-nperm">adaptive_nperm<a class="anchor" aria-label="anchor" href="#arg-adaptive-nperm"></a></dt>
+<dd><p>Zero disables adaptive comparisons. Use at least 19 permutations to score adaptive and screened links on the same fits.</p></dd>
 
 <dt id="arg-output-dir">output_dir<a class="anchor" aria-label="anchor" href="#arg-output-dir"></a></dt>
 <dd><p>Optional new directory for tables, figures and RDS.</p></dd>

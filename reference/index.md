@@ -53,6 +53,8 @@ results.
 
 - [`nmf_conservation()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_conservation.md)
   : Compare factor programs across cohorts
+- [`nmf_confounders()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_confounders.md)
+  : Screen factor activity for associations with sample covariates
 - [`nmf_conservation_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_conservation_plot.md)
   : Plot cross-cohort similarity or a program network
 

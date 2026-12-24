@@ -9,7 +9,7 @@ planted rank. Reuse the same inputs for all comparison thresholds.
 nmf_robustness(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
   scenarios = NULL, methods = c("brunet", "lee"), nrun = 2L,
   recovery = 0.7, thresholds = c(0.5, 0.7, 0.9),
-  seed = 123456L, output_dir = NULL)
+  seed = 123456L, output_dir = NULL, adaptive_nperm = 0L)
 ```
 
 ## Arguments
@@ -50,6 +50,11 @@ nmf_robustness(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
 - seed:
 
   Nonnegative base seed.
+
+- adaptive_nperm:
+
+  Zero disables adaptive comparisons. Use at least 19 permutations to
+  score adaptive and screened links on the same fits.
 
 - output_dir:
 
