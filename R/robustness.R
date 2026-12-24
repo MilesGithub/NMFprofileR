@@ -61,7 +61,7 @@ robustness_fit <- function(data, method, nrun, seed, cutoff) {
   ok <- which(!is.na(match$index))
   estimated[ok, ] <- z$P[match$index[ok], , drop = FALSE]
   truth <- sweep(data$h, 2L, colSums(data$h), "/")
-  list(status = "ok", elapsed = elapsed, basis = z$W, labels = labels,
+  list(status = "ok", elapsed = elapsed, fit = fit, basis = z$W, labels = labels,
        scores = match$score, recovered = mean(match$score >= cutoff),
        target = as.numeric(match$score[1] >= cutoff),
        activity = mean(abs(truth - estimated)),
@@ -73,7 +73,12 @@ robustness_links <- function(pair, threshold, shared) {
     return(tibble::tibble(Status = "missing_fit", TP = NA_integer_, FP = NA_integer_,
                            FN = NA_integer_, Recall = NA_real_, Precision = NA_real_))
   groups <- nmf_conservation(lapply(pair, function(x) x$basis), threshold = threshold)
+  score_robustness_links(pair, groups, shared)
+}
+
+score_robustness_links <- function(pair, groups, shared, screened = FALSE) {
   edges <- groups$comparisons
+  if (screened) edges <- edges[which(!edges$Flag), ]
   edges <- edges[edges$Same_Program, ]
   m <- groups$members
   ids <- vapply(seq_len(nrow(m)), function(i) {
@@ -122,13 +127,15 @@ robustness_summary <- function(x, keys, metrics) {
 #' @param thresholds Positive cross-cohort cutoffs up to one.
 #' @param seed Nonnegative base seed.
 #' @param output_dir Optional new directory for tables, figures and RDS.
+#' @param adaptive_nperm Set to at least 19 to benchmark adaptive and screened
+#'   links on the same fits. Zero disables these comparisons.
 #' @return A list of fits, per-factor matches, paired replicates, summaries,
 #'   link diagnostics, method differences and settings.
 #' @export
 nmf_robustness <- function(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
                            scenarios = NULL, methods = c("brunet", "lee"), nrun = 2L,
                            recovery = 0.7, thresholds = c(0.5, 0.7, 0.9),
-                           seed = 123456L, output_dir = NULL) {
+                           seed = 123456L, output_dir = NULL, adaptive_nperm = 0L) {
   if (is.null(scenarios)) scenarios <- robustness_scenarios()
   valid <- function(x, choices) is.character(x) && length(x) && !anyDuplicated(x) &&
     all(x %in% choices)
@@ -142,6 +149,8 @@ nmf_robustness <- function(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
   if (!whole(replicates, 1) || !whole(nrun, 1) || !whole(seed, 0) ||
       seed + 4 * length(ranks) * replicates > .Machine$integer.max)
     stop("Invalid replicates, nrun or seed.")
+  if (!whole(adaptive_nperm, 0) || (adaptive_nperm > 0 && adaptive_nperm < 19L))
+    stop("adaptive_nperm must be zero or at least 19.")
   prob <- function(x) is.numeric(x) && length(x) && !anyDuplicated(x) &&
     all(is.finite(x) & x > 0 & x <= 1)
   if (length(recovery) != 1L || !prob(recovery) || !prob(thresholds))
@@ -151,6 +160,7 @@ nmf_robustness <- function(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
     stop("Provide a new output directory.")
   withr::local_seed(seed)
   fits <- factors <- reps <- links <- list()
+  adaptive_rows <- list()
   for (k in ranks) for (b in seq_len(replicates)) for (scenario in scenarios) {
     base <- seed + 4 * ((match(k, ranks) - 1) * replicates + b - 1)
     cohorts <- c("A", "B")
@@ -178,6 +188,11 @@ nmf_robustness <- function(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
       reps[[length(reps) + 1L]] <- tibble::tibble(!!!tag,
         Status = if (good) "ok" else "missing_fit", Recovery = avg("recovered"),
         Target = avg("target"), Activity_MAE = avg("activity"), Error = avg("error"))
+      if (adaptive_nperm > 0L) {
+        extra <- robustness_adaptive(pair, data, shared, adaptive_nperm, base)
+        adaptive_rows[[length(adaptive_rows) + 1L]] <- tibble::tibble(
+          !!!tag, Shared = shared, Permutation_Seed = base, !!!extra)
+      }
       for (t in thresholds) {
         result <- robustness_links(pair, t, shared)
         links[[length(links) + 1L]] <- tibble::tibble(!!!tag, Threshold = t, Shared = shared, !!!result)
@@ -202,6 +217,13 @@ nmf_robustness <- function(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
     links = links, settings = list(samples = samples, ranks = ranks, replicates = replicates,
       scenarios = scenarios, methods = methods, nrun = nrun, recovery = recovery,
       thresholds = thresholds, seed = seed, rng = RNGkind(), versions = run_versions()))
+  if (adaptive_nperm > 0L) {
+    out$settings$adaptive_nperm <- adaptive_nperm
+    out$settings$screen <- "batch_eta_0.7"
+    out$adaptive <- dplyr::bind_rows(adaptive_rows)
+    out$adaptive_summary <- robustness_summary(out$adaptive, c(keys, "Rule"),
+      c("Recall", "Precision", "TP", "FP", "FN"))
+  }
   if (!is.null(output_dir)) {
     if (!dir.create(output_dir, recursive = TRUE)) stop("Cannot create output directory.")
     saveRDS(out, file.path(output_dir, "robustness.rds"))

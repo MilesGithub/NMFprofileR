@@ -1,3 +1,11 @@
+# NMFprofileR 0.13.0
+
+* Add opt-in adaptive cross-cohort matching with joint gene-label permutations,
+  maximum-score calibration, partial candidate flags and auditable settings.
+* Screen sample metadata with nmf_confounders and report endpoint flags.
+* Compare fixed, adaptive and screened links on identical simulated fits.
+  Existing fixed matching and historical results remain unchanged.
+
 # NMFprofileR 0.12.0
 
 * Compare Brunet and Lee across paired synthetic perturbations and planted

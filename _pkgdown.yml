@@ -33,6 +33,7 @@ reference:
 - title: Cross-cohort conservation
   contents:
   - nmf_conservation
+  - nmf_confounders
   - nmf_conservation_plot
 - title: Functional coherence
   contents:

@@ -1,5 +1,5 @@
 # One basis per cohort. Batch directories must point to the active generation.
-conservation_basis <- function(x, k) {
+conservation_model <- function(x, k) {
   if (is.character(x)) {
     if (length(x) != 1L || is.na(x) || !nzchar(x) || is.null(k))
       stop("Batch directories require an available path and an explicit rank.")
@@ -13,7 +13,11 @@ conservation_basis <- function(x, k) {
     x <- if (is.null(k)) x$fits[[1L]] else x$fits[[as.character(k)]]
   }
   if (is.null(x)) stop("Requested cohort fit is unavailable.")
-  w <- lineage_basis(x)
+  x
+}
+
+conservation_basis <- function(x, k) {
+  w <- lineage_basis(conservation_model(x, k))
   if (!is.null(k) && ncol(w) != k) stop("Selected rank differs from basis dimensions.")
   w
 }
@@ -49,9 +53,13 @@ conservation_null <- function(z, same, columns, threshold, nperm, seed) {
 #'   named directories vector returned by run_nmf_batch.
 #' @param ranks Optional single rank or named vector of one rank per cohort.
 #'   Required for directories and multi-rank profiles.
-#' @param threshold Minimum positive pairwise correlation, at most one.
+#' @param threshold Minimum positive correlation. Defaults to 0.7 for fixed and 0.4 for adaptive.
 #' @param min_genes Minimum number of shared genes, at least three.
-#' @param nperm Number of gene-label permutations. Zero disables testing.
+#' @param nperm Number of gene-label permutations. Adaptive mode defaults to 199.
+#' @param matching Fixed Pearson cutoff or adaptive permutation screening.
+#' @param alpha Maximum permitted global-null pair tail probability.
+#' @param metadata Optional named list of sample metadata frames, one per cohort.
+#' @param flag_threshold Absolute effect threshold for covariate review flags.
 #' @param seed Nonnegative integer seed for random permutations.
 #' @param output_dir Optional new directory for tables and the result RDS.
 #' @return A list of programs, members, comparisons, consensus loadings,
@@ -61,7 +69,14 @@ conservation_null <- function(z, same, columns, threshold, nperm, seed) {
 #' @export
 nmf_conservation <- function(cohorts, ranks = NULL, threshold = 0.7,
                              min_genes = 10L, nperm = 0L, seed = 123456L,
-                             output_dir = NULL) {
+                             output_dir = NULL, matching = c("fixed", "adaptive"),
+                             alpha = 0.05, metadata = NULL, flag_threshold = 0.7) {
+  matching <- match.arg(matching)
+  adaptive <- matching == "adaptive"
+  if (adaptive && missing(threshold)) threshold <- .4
+  if (adaptive && missing(nperm)) nperm <- 199L
+  if (!is.numeric(alpha) || length(alpha) != 1L || !is.finite(alpha) ||
+      alpha <= 0 || alpha >= 1) stop("alpha must be in (0,1).")
   ids <- names(cohorts)
   if (is.character(cohorts)) cohorts <- as.list(cohorts)
   if (!is.list(cohorts) || length(cohorts) < 2L || is.null(ids) ||
@@ -84,7 +99,8 @@ nmf_conservation <- function(cohorts, ranks = NULL, threshold = 0.7,
         !all(vapply(ranks, whole, logical(1), low = 1)))
       stop("Supply a single rank or one named rank per cohort.")
   }
-  bases <- lapply(ids, function(id) conservation_basis(cohorts[[id]], ranks[[id]]))
+  models <- lapply(ids, function(id) conservation_model(cohorts[[id]], ranks[[id]]))
+  bases <- lapply(seq_along(ids), function(i) conservation_basis(models[[i]], ranks[[ids[i]]]))
   genes <- sort(Reduce(intersect, lapply(bases, rownames)), method = "radix")
   if (length(genes) < min_genes) stop("Too few shared genes for comparison.")
   sizes <- vapply(bases, ncol, integer(1))
@@ -116,8 +132,6 @@ nmf_conservation <- function(cohorts, ranks = NULL, threshold = 0.7,
   r[r > 1 - 1e-14] <- 1
   r[r < -1] <- -1
   same <- outer(members$Cohort, members$Cohort, "==")
-  group <- conservation_groups(r, same, threshold)
-  members$Program <- paste0("P", group)
   pairs <- which(upper.tri(r) & !same, arr.ind = TRUE)
   i <- pairs[, 1]
   j <- pairs[, 2]
@@ -125,10 +139,29 @@ nmf_conservation <- function(cohorts, ranks = NULL, threshold = 0.7,
   counts <- colSums(membership)
   total <- counts[i] + counts[j] - common
   overlap <- ifelse(total > 0, common / total, NA_real_)
+  if (adaptive) {
+    test <- adaptive_edges(z, membership, columns, pairs, r, overlap, nperm, seed, alpha, threshold)
+    group <- conservation_groups(test$weights, same, .5 * threshold)
+    null <- integer()
+  } else {
+    group <- conservation_groups(r, same, threshold)
+    null <- conservation_null(z, same, columns, threshold, nperm, seed)
+  }
+  members$Program <- paste0("P", group)
   comparisons <- tibble::tibble(From = members$ID[i], To = members$ID[j],
     Correlation = as.vector(r[pairs]), Gene_Jaccard = overlap,
-    Qualified = r[pairs] >= threshold, Same_Program = group[i] == group[j])
-  null <- conservation_null(z, same, columns, threshold, nperm, seed)
+    Qualified = if (adaptive) test$qualified else r[pairs] >= threshold,
+    Same_Program = group[i] == group[j])
+  if (adaptive) {
+    comparisons$Score <- test$scores
+    comparisons$Pair_P_Max <- test$p
+    comparisons$Partial_Candidate <- comparisons$Same_Program & comparisons$Correlation < .7
+  }
+  if (!is.null(metadata)) {
+    screen <- conservation_flags(models, ids, metadata, members, flag_threshold)
+    members$Flag <- screen$flagged
+    comparisons$Flag <- members$Flag[i] | members$Flag[j]
+  }
   groups <- split(seq_along(group), factor(group, levels = unique(group)))
   programs <- dplyr::bind_rows(lapply(groups, function(ix) {
     size <- length(ix)
@@ -139,7 +172,7 @@ nmf_conservation <- function(cohorts, ranks = NULL, threshold = 0.7,
       Class = if (size == 1L) "single_cohort" else "shared",
       Min_Correlation = if (size > 1L) min(scores) else NA_real_,
       Mean_Correlation = if (size > 1L) mean(scores) else NA_real_,
-      P_Max = if (nperm) (1 + sum(null >= size)) / (1 + nperm) else NA_real_)
+      P_Max = if (!adaptive && nperm > 0L) (1 + sum(null >= size)) / (1 + nperm) else NA_real_)
   }))
   consensus <- do.call(cbind, lapply(groups, function(ix) rowMeans(w[, ix, drop = FALSE])))
   dimnames(consensus) <- list(genes, programs$Program)
@@ -147,8 +180,23 @@ nmf_conservation <- function(cohorts, ranks = NULL, threshold = 0.7,
     consensus = consensus, coverage = coverage, excluded = excluded, null_max = null,
     settings = list(threshold = threshold, min_genes = min_genes, nperm = nperm,
       seed = seed, rng = RNGkind(), version = as.character(utils::packageVersion("NMFprofileR"))))
+  out$settings$matching <- matching
+  if (adaptive) {
+    out$null_scores <- test$maxima
+    out$settings$alpha <- alpha
+    out$settings$loading_weight <- .75
+  }
+  if (!is.null(metadata)) {
+    out$confounders <- screen$table
+    out$settings$flag_threshold <- flag_threshold
+    out$settings$metadata_sha256 <- run_hash(metadata)
+  }
   if (!is.null(output_dir)) {
     if (!dir.create(output_dir, recursive = TRUE)) stop("Cannot create output directory.")
+    if (!is.null(metadata))
+      readr::write_tsv(out$confounders, file.path(output_dir, "confounders.tsv"))
+    if (adaptive)
+      readr::write_tsv(data.frame(Max_Score = out$null_scores), file.path(output_dir, "null_scores.tsv"))
     for (part in c("programs", "members", "comparisons", "coverage", "excluded"))
       readr::write_tsv(out[[part]], file.path(output_dir, paste0(part, ".tsv")))
     readr::write_tsv(data.frame(Gene = genes, consensus), file.path(output_dir, "consensus.tsv"))
