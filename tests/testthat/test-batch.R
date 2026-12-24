@@ -64,7 +64,7 @@ test_that("run_nmf_batch continues past a failing cohort and records it", {
   )
 })
 
-test_that("run_nmf_batch skips cohorts whose results already exist", {
+test_that("run_nmf_batch reruns legacy folders without a verified checkpoint", {
   out <- file.path(tempdir(), paste0("batch_", as.integer(runif(1, 1, 1e6))))
   on.exit(unlink(out, recursive = TRUE), add = TRUE)
 
@@ -89,9 +89,9 @@ test_that("run_nmf_batch skips cohorts whose results already exist", {
     .package = "NMFprofileR"
   )
 
-  expect_equal(called, "B")                 # only B was actually run
-  expect_equal(res$skipped, "A")
-  # A is loaded from disk and tagged with its Run_ID; both cohorts present.
+  expect_equal(called, c("A", "B"))
+  expect_length(res$skipped, 0L)
+  expect_true(file.exists(file.path(a_dir, "Consolidated_Summary.tsv")))
   expect_setequal(unique(res$consolidated$Run_ID), c("A", "B"))
 })
 

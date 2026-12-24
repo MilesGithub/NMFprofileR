@@ -155,7 +155,7 @@ nmf_basis_genes <- function(fit) {
   k <- ncol(W)
 
   raw_gene_pred <- tryCatch(
-    NMF::predict(fit, what = "features", dmatrix = TRUE),
+    NMF::predict(fit, what = "features", dmatrix = FALSE),
     error = function(e) NULL
   )
   gene_preds <- normalize_predict(raw_gene_pred, nrow(W), axis = "features")
@@ -590,11 +590,17 @@ nmf_project <- function(fit, newdata, n_iter = 200L, tol = 1e-6) {
 nmf_stability <- function(expr_matrix, rank, method = "brunet", nrun = 10, seed = 123456,
                           nboot = 30, subsample_frac = 0.8,
                           nmf_parallel = FALSE, n_cores = NULL) {
+  ref_fit <- nmf_fit(expr_matrix, rank = rank, method = method, nrun = nrun, seed = seed,
+                     nmf_parallel = nmf_parallel, n_cores = n_cores)
+  stability_from_fit(ref_fit, expr_matrix, rank, method, nrun, seed, nboot,
+                     subsample_frac, nmf_parallel, n_cores)
+}
+
+stability_from_fit <- function(ref_fit, expr_matrix, rank, method, nrun, seed, nboot,
+                               subsample_frac, nmf_parallel, n_cores) {
   factor_names <- paste0("Factor_", seq_len(rank))
   na_result <- tibble::tibble(Factor = factor_names, Stability = NA_real_)
 
-  ref_fit <- nmf_fit(expr_matrix, rank = rank, method = method, nrun = nrun, seed = seed,
-                     nmf_parallel = nmf_parallel, n_cores = n_cores)
   if (is.null(ref_fit)) {
     cli::cli_alert_warning("Reference fit failed; returning NA stability.")
     return(na_result)
@@ -646,9 +652,10 @@ nmf_stability <- function(expr_matrix, rank, method = "brunet", nrun = 10, seed 
 #'   `nmf_nrun`, `gprofiler_sources`, `nmf_parallel`, `enrichment_cache`). Do not
 #'   pass `expression_data`, `output_prefix`, or `run_id`; the driver sets those
 #'   per cohort.
-#' @param skip_existing Logical. If `TRUE` (the default), a cohort whose results
-#'   directory already exists is not re-run; its summary is loaded from disk and
-#'   still included in the consolidated output.
+#' @param skip_existing Logical. If TRUE, reuse only a complete checkpoint
+#'   with matching cohort, input, settings, software and verified output files.
+#'   Otherwise retain old outputs and write a fresh attempt. Supply named options.
+#'   Batch_Runs.tsv lists the active directory for each cohort.
 #' @param on_error One of `"continue"` (the default; log the failing cohort and
 #'   carry on) or `"stop"` (abort the whole batch on the first cohort error).
 #' @param write_batch_summary Logical. If `TRUE` (the default) the consolidated
@@ -660,7 +667,8 @@ nmf_stability <- function(expr_matrix, rank, method = "brunet", nrun = 10, seed 
 #'       `consolidated_summary_df` (each tagged with its `Run_ID`).}
 #'     \item{`failures`}{A data frame (`Cohort`, `Reason`) of cohorts that errored.}
 #'     \item{`skipped`}{A character vector of cohorts skipped because their
-#'       results already existed.}
+#'       checkpoints passed validation.}
+#'     \item{`directories`}{Named paths to the current cohort outputs.}
 #'   }
 #' @seealso [NMFprofileR()]
 #' @export
@@ -701,27 +709,20 @@ run_nmf_batch <- function(cohorts,
          " to run_nmf_batch(); the driver sets these per cohort.", call. = FALSE)
   }
 
-  dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
-
-  # Load a completed cohort's consolidated summary from disk (bundle preferred).
-  load_cohort_summary <- function(results_dir, run_id) {
-    bundle <- list.files(results_dir, pattern = "_nmf_profile\\.rds$", full.names = TRUE)
-    if (length(bundle) >= 1) {
-      prof <- tryCatch(readRDS(bundle[[1]]), error = function(e) NULL)
-      if (!is.null(prof) && !is.null(prof$consolidated_summary_df)) {
-        return(prof$consolidated_summary_df)
-      }
-    }
-    csv <- file.path(results_dir, "Summaries", "Consolidated_Summary.tsv")
-    if (file.exists(csv)) {
-      df <- tryCatch(readr::read_tsv(csv, show_col_types = FALSE), error = function(e) NULL)
-      if (!is.null(df)) {
-        if (!"Run_ID" %in% names(df)) df <- dplyr::mutate(df, Run_ID = run_id, .before = 1)
-        return(df)
-      }
-    }
-    NULL
+  safe_names <- gsub("[^A-Za-z0-9._-]+", "_", nms)
+  if (anyDuplicated(tolower(safe_names)) || any(safe_names %in% c(".", ".."))) {
+    stop("Cohort names must yield distinct, safe output paths.", call. = FALSE)
   }
+  if (length(dots) && (is.null(names(dots)) || any(!nzchar(names(dots))) ||
+                       anyDuplicated(names(dots)))) {
+    stop("Name each batch option exactly once.", call. = FALSE)
+  }
+  if (length(dots)) dots <- dots[order(names(dots))]
+  dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+  disk <- !identical(dots$write_files, FALSE)
+  records <- file.path(output_dir, ".nmf-checkpoints")
+  if (disk) dir.create(records, showWarnings = FALSE, recursive = TRUE)
+  locations <- stats::setNames(rep(NA_character_, length(nms)), nms)
 
   cli::cli_h1("Running NMF batch over {length(cohorts)} cohort(s)")
 
@@ -732,27 +733,40 @@ run_nmf_batch <- function(cohorts,
 
   for (i in seq_along(cohorts)) {
     name <- nms[i]
-    safe_name <- gsub("[^A-Za-z0-9._-]+", "_", name)
+    safe_name <- safe_names[i]
     output_prefix <- file.path(output_dir, safe_name)
-    results_dir <- paste0(output_prefix, "_Results")
-
+    checkpoint <- file.path(records, paste0(safe_name, ".rds"))
     cli::cli_rule(left = "Cohort {i}/{length(cohorts)}: {name}")
 
-    if (isTRUE(skip_existing) && dir.exists(results_dir)) {
-      cli::cli_alert_info("Skipping {name}: results already exist at {.path {results_dir}}.")
-      loaded <- load_cohort_summary(results_dir, name)
-      if (!is.null(loaded)) summaries[[name]] <- loaded
-      skipped <- c(skipped, name)
-      next
-    }
-
-    res <- tryCatch(
-      do.call(NMFprofileR, c(
+    res <- tryCatch({
+      if (disk) {
+        key <- batch_key(cohorts[[name]], name, dots)
+        saved <- if (isTRUE(skip_existing)) read_checkpoint(checkpoint, key, name)
+        if (!is.null(saved)) {
+          summaries[[name]] <- saved$summary
+          locations[name] <- saved$root
+          skipped <- c(skipped, name)
+          next
+        }
+        # Retain older outputs. Never include stale files in a fresh manifest.
+        if (file.exists(checkpoint) && !file.remove(checkpoint)) {
+          stop("Could not invalidate old checkpoint")
+        }
+        if (file.exists(paste0(output_prefix, "_Results"))) {
+          generation <- tempfile("attempt-", tmpdir = records)
+          output_prefix <- file.path(generation, safe_name)
+        }
+      }
+      result <- do.call(NMFprofileR, c(
         list(expression_data = cohorts[[name]], output_prefix = output_prefix, run_id = name),
         dots
-      )),
-      error = function(e) e
-    )
+      ))
+      if (disk && !is.null(result$output_dirs$main)) {
+        locations[name] <- result$output_dirs$main
+        write_checkpoint(checkpoint, key, name, result)
+      }
+      result
+    }, error = function(e) e)
 
     if (inherits(res, "error")) {
       msg <- conditionMessage(res)
@@ -765,17 +779,31 @@ run_nmf_batch <- function(cohorts,
       next
     }
 
-    summaries[[name]] <- res$consolidated_summary_df
+    if (!nrow(res$consolidated_summary_df) || NROW(res$failures) > 0L) {
+      msg <- "No results or one or more ranks failed"
+      if (on_error == "stop") stop(sprintf("Cohort '%s' failed: %s", name, msg), call. = FALSE)
+      failed_cohorts <- c(failed_cohorts, name)
+      failure_reasons <- c(failure_reasons, msg)
+    }
+    if (nrow(res$consolidated_summary_df)) summaries[[name]] <- res$consolidated_summary_df
   }
 
   consolidated <- if (length(summaries) > 0) dplyr::bind_rows(summaries) else tibble::tibble()
   failures <- data.frame(Cohort = failed_cohorts, Reason = failure_reasons,
                          stringsAsFactors = FALSE)
 
-  if (isTRUE(write_batch_summary) && nrow(consolidated) > 0) {
+  if (isTRUE(write_batch_summary)) {
+    if (!ncol(consolidated)) {
+      consolidated <- tibble::tibble(Run_ID = character(), Rank = integer(), Factor = character())
+    }
     out_path <- file.path(output_dir, "Batch_Consolidated_Summary.tsv")
     tryCatch(
-      readr::write_tsv(consolidated, out_path),
+      {
+        readr::write_tsv(consolidated, out_path)
+        ledger <- data.frame(Run_ID = nms, Directory = unname(locations),
+                             Reused = nms %in% skipped, Failed = nms %in% failed_cohorts)
+        readr::write_tsv(ledger, file.path(output_dir, "Batch_Runs.tsv"))
+      },
       error = function(e) cli::cli_alert_warning("Failed to write batch summary: {conditionMessage(e)}")
     )
   }
@@ -784,7 +812,7 @@ run_nmf_batch <- function(cohorts,
     "Batch complete: {length(summaries)} cohort(s) summarized ({length(skipped)} skipped, {nrow(failures)} failed)."
   )
 
-  invisible(list(consolidated = consolidated, failures = failures, skipped = skipped))
+  invisible(list(consolidated = consolidated, failures = failures, skipped = skipped, directories = locations))
 }
 
 #' Print an NMFprofileR result

@@ -1,7 +1,7 @@
 Package: NMFprofileR
 Type: Package
 Title: Consensus NMF Profiling and Functional Enrichment of Transcriptomic Data
-Version: 0.5.1
+Version: 0.5.2
 Authors@R: 
     person(
       given = "Miles",
@@ -22,6 +22,7 @@ Encoding: UTF-8
 LazyData: true
 LazyDataCompression: xz
 Imports: 
+    digest,
     dplyr,
     gprofiler2,
     ggplot2,
@@ -44,7 +45,6 @@ Depends:
 Suggests:
     BiocManager,
     clue,
-    digest,
     knitr,
     rmarkdown,
     sessioninfo,

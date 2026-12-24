@@ -422,7 +422,7 @@ generate_rank_plots <- function(k, nmf_result, sample_assignments, combined_gpro
 #'
 #' @param rank_metrics A data frame of quality metrics from `nmfEstimateRank`.
 #' @param consolidated_summary_df A data frame summarizing all factors across ranks.
-#' @param nmf_rank Integer vector of ranks that were tested.
+#' @param fits Named list of successful fits from the current run.
 #' @param nrun Number of NMF runs performed.
 #' @param dirs A named list of output directories.
 #' @param file_prefix The base prefix for output file names.
@@ -431,7 +431,7 @@ generate_rank_plots <- function(k, nmf_result, sample_assignments, combined_gpro
 #' @importFrom tidyselect where
 #'
 #' @noRd
-generate_global_plots <- function(rank_metrics, consolidated_summary_df, nmf_rank, nrun, dirs, file_prefix,
+generate_global_plots <- function(rank_metrics, consolidated_summary_df, fits, nrun, dirs, file_prefix,
                                    user_theme = NULL) {
 
   cli::cli_h2("Generating final summary files and global plots...")
@@ -482,18 +482,12 @@ generate_global_plots <- function(rank_metrics, consolidated_summary_df, nmf_ran
   }
 
   # --- Global plots below are only meaningful if >1 rank was tested ---
-  if (length(nmf_rank) > 1) {
-    # --- Plot 2: Factor Correspondence Heatmap ---
-    all_basis_matrices <- lapply(nmf_rank, function(k_val) {
-      nmf_obj_path <- file.path(dirs$nmf_core, paste0("NMF_Result_Object_Rank_k", k_val, ".rds"))
-      if (file.exists(nmf_obj_path)) {
-        mat <- NMF::basis(readRDS(nmf_obj_path))
-        colnames(mat) <- paste0("k", k_val, "_F", 1:k_val)
-        return(mat)
-      }
-      return(NULL)
+  if (length(fits) > 1) {
+    all_basis_matrices <- lapply(names(fits), function(k_val) {
+      mat <- NMF::basis(fits[[k_val]])
+      colnames(mat) <- paste0("k", k_val, "_F", seq_len(ncol(mat)))
+      mat
     })
-    all_basis_matrices <- all_basis_matrices[!sapply(all_basis_matrices, is.null)]
 
     if (length(all_basis_matrices) > 1) {
       # Align genes before combining matrices
@@ -517,12 +511,7 @@ generate_global_plots <- function(rank_metrics, consolidated_summary_df, nmf_ran
 
     # --- Plot 3: Combined Consensus Maps ---
     if (nrun > 1) {
-      nmf_list <- lapply(nmf_rank, function(k_val) {
-        nmf_obj_path <- file.path(dirs$nmf_core, paste0("NMF_Result_Object_Rank_k", k_val, ".rds"))
-        if (file.exists(nmf_obj_path)) readRDS(nmf_obj_path) else NULL
-      })
-      nmf_list <- nmf_list[!sapply(nmf_list, is.null)]
-
+      nmf_list <- unname(fits)
       if (length(nmf_list) > 0) {
         cli::cli_alert_info("Generating {.path 01_Combined_Consensus_Map.pdf}")
         n_plots <- length(nmf_list)

@@ -123,6 +123,10 @@
 #'   of the samples (see [nmf_stability()]); a `Stability` column is added to
 #'   `consolidated_summary_df` and the per-rank tibbles are returned in
 #'   `$stability`. Defaults to 0 (off), as it multiplies the fitting cost.
+#' @param rank_strategy Use "reuse" to reuse compatible sequential rank survey fits
+#'   and fall back to direct fitting when unavailable. "refit" runs the survey
+#'   and fits again. "direct" skips the survey. Parallel runs always fit directly
+#'   after any requested sequential survey. Check provenance$rank_fit_sources.
 #' @param stability_frac Fraction of samples drawn in each stability subsample
 #'   (default 0.8); only used when `stability_nboot > 0`.
 #'
@@ -195,8 +199,15 @@ NMFprofileR <- function(
     enrichment_cache = NULL,
     basis_gene_method = c("argmax", "specificity"),
     stability_nboot = 0,
-    stability_frac = 0.8
+    stability_frac = 0.8,
+    rank_strategy = c("reuse", "refit", "direct")
 ) {
+  rank_strategy <- match.arg(rank_strategy)
+  if (!length(nmf_rank) || !is.numeric(nmf_rank) || any(!is.finite(nmf_rank)) ||
+      any(nmf_rank < 1 | nmf_rank != floor(nmf_rank)) || anyDuplicated(nmf_rank)) {
+    stop("nmf_rank must contain unique positive integers.", call. = FALSE)
+  }
+  rng_at_start <- RNGkind()
   on_duplicate_genes <- match.arg(on_duplicate_genes)
   variance_scale <- match.arg(variance_scale)
   basis_gene_method <- match.arg(basis_gene_method)
@@ -259,7 +270,7 @@ NMFprofileR <- function(
   # is also required for reproducibility. See nmf_fit().
   cli::cli_h2("Step 2: Performing NMF Rank Estimation Survey")
 
-  estim_real <- tryCatch({
+  estim_real <- if (rank_strategy != "direct") tryCatch({
     do.call(NMF::nmfEstimateRank, list(
       x = expr_matrix,
       range = nmf_rank,
@@ -284,7 +295,7 @@ NMFprofileR <- function(
       suppressWarnings(print(plot(estim_real)))
       grDevices::dev.off()
     }
-  } else {
+  } else if (rank_strategy != "direct") {
     cli::cli_alert_warning("Rank estimation returned NULL; continuing to run specified ranks.")
   }
 
@@ -307,7 +318,12 @@ NMFprofileR <- function(
   failed_ranks <- integer(0)      # ranks whose NMF fit failed (P5)
   failure_reasons <- character(0)
 
+  fit_sources <- stats::setNames(rep("failed", length(nmf_rank)), as.character(nmf_rank))
+  output_complete <- TRUE
   for (k in nmf_rank) {
+    candidate <- if (rank_strategy == "reuse" && !isTRUE(nmf_parallel)) {
+      survey_candidate(estim_real, k, expr_matrix)
+    }
 
     cli::cli_rule(left = paste("Processing Rank k =", k))
     vmsg("Running NMF for k = {k} ...")
@@ -317,7 +333,8 @@ NMFprofileR <- function(
     last_fit_warning <- NA_character_
     nmf_result <- withCallingHandlers(
       run_nmf_for_rank(k, expr_matrix, nmf_method, nmf_nrun, nmf_seed, dirs$nmf_core, file_prefix,
-                       write_files = write_files, nmf_parallel = nmf_parallel, n_cores = nmf_cores),
+                       write_files = write_files, nmf_parallel = nmf_parallel, n_cores = nmf_cores,
+                       candidate = candidate),
       warning = function(w) last_fit_warning <<- conditionMessage(w)
     )
 
@@ -331,11 +348,12 @@ NMFprofileR <- function(
 
     if (!is.null(nmf_result)) {
 
+        fit_sources[as.character(k)] <- if (is.null(candidate)) "direct" else "survey"
         fits_by_rank[[as.character(k)]] <- nmf_result
 
         # save path (in case run_nmf_for_rank didn't)
         nmf_rds <- file.path(dirs$nmf_core, paste0("NMF_Result_Object_Rank_k", k, ".rds"))
-        if (file.exists(nmf_rds)) nmf_rds_paths[[as.character(k)]] <- nmf_rds
+        if (isTRUE(write_files) && file.exists(nmf_rds)) nmf_rds_paths[[as.character(k)]] <- nmf_rds
 
         # Extract W and H
         W <- NMF::basis(nmf_result)
@@ -361,7 +379,7 @@ NMFprofileR <- function(
         # --- Factor stability by subsampling (opt-in, P11) ---
         if (stability_nboot > 0) {
           stab <- tryCatch(
-            nmf_stability(expr_matrix, rank = k, method = nmf_method, nrun = nmf_nrun,
+            stability_from_fit(nmf_result, expr_matrix, rank = k, method = nmf_method, nrun = nmf_nrun,
                           seed = nmf_seed, nboot = stability_nboot,
                           subsample_frac = stability_frac,
                           nmf_parallel = nmf_parallel, n_cores = nmf_cores),
@@ -370,6 +388,7 @@ NMFprofileR <- function(
               NULL
             }
           )
+          if (is.null(stab) || anyNA(stab$Stability)) output_complete <- FALSE
           if (!is.null(stab)) {
             stab$Rank <- k
             stability_by_rank[[as.character(k)]] <- stab
@@ -500,6 +519,7 @@ NMFprofileR <- function(
               umap_n_neighbors = umap_n_neighbors
             ),
             error = function(e) {
+              output_complete <<- FALSE
               cli::cli_alert_warning("generate_rank_plots() failed for k={k}: {conditionMessage(e)}")
             }
           )
@@ -533,9 +553,10 @@ NMFprofileR <- function(
 
       # generate global plots (guard if summary empty)
       tryCatch({
-        generate_global_plots(all_rank_metrics_df, consolidated_summary_df, nmf_rank, nmf_nrun, dirs, file_prefix,
+        generate_global_plots(all_rank_metrics_df, consolidated_summary_df, fits_by_rank, nmf_nrun, dirs, file_prefix,
                               user_theme = custom_theme)
       }, error = function(e) {
+        output_complete <<- FALSE
         cli::cli_alert_warning("generate_global_plots() failed: {conditionMessage(e)}")
       })
     }
@@ -557,6 +578,31 @@ NMFprofileR <- function(
     #     session information that produced this run (reproducibility hardening).
     run_parameters <- list(
       run_id               = run_id,
+      input_sha256         = run_hash(expression_data),
+      filtered_sha256      = run_hash(expr_matrix),
+      input_dimensions     = dim(expression_data),
+      filtered_dimensions  = dim(expr_matrix),
+      gene_list_filter_file = gene_list_filter_file,
+      filter_sha256        = filter_hash(gene_list_filter_file),
+      on_duplicate_genes   = on_duplicate_genes,
+      variance_scale       = variance_scale,
+      basis_gene_method    = basis_gene_method,
+      emit_marker_genes    = emit_marker_genes,
+      stability_nboot      = stability_nboot,
+      stability_frac       = stability_frac,
+      rank_strategy        = rank_strategy,
+      rank_fit_sources     = paste(names(fit_sources), fit_sources, sep = "="),
+      nmf_parallel         = nmf_parallel,
+      nmf_cores            = nmf_cores,
+      max_query_size       = max_query_size,
+      enrichment_cache     = enrichment_cache,
+      enrichment_plot_top_n = enrichment_plot_top_n,
+      umap_n_neighbors     = umap_n_neighbors,
+      factor_palette       = factor_palette,
+      theme_sha256         = if (!is.null(custom_theme)) run_hash(custom_theme),
+      write_files          = write_files,
+      rng_kind             = rng_at_start,
+      software             = paste(names(run_versions()), run_versions(), sep = "="),
       nmf_rank             = nmf_rank,
       nmf_method           = nmf_method,
       nmf_nrun             = nmf_nrun,
@@ -571,6 +617,8 @@ NMFprofileR <- function(
     provenance <- list(
       gprofiler_version = gprofiler_version,
       run_parameters    = run_parameters,
+      rank_fit_sources  = fit_sources,
+      output_complete   = FALSE,
       files             = NULL
     )
     if (isTRUE(write_files)) {
@@ -619,9 +667,12 @@ NMFprofileR <- function(
       result$provenance$files$profile_bundle <- bundle_path
       result$provenance$files$output_manifest <- manifest_tsv_path
       tryCatch({
+        result$provenance$output_complete <- output_complete && !length(failed_ranks) &&
+          !is.null(provenance$files$manifest)
         saveRDS(result, bundle_path)
         write_output_manifest(dirs, extra_paths = bundle_path)
       }, error = function(e) {
+        result$provenance$output_complete <<- FALSE
         cli::cli_alert_warning("Failed to write result bundle/manifest: {conditionMessage(e)}")
       })
     }

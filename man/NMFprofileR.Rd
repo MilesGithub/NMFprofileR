@@ -34,7 +34,8 @@ NMFprofileR(
   enrichment_cache = NULL,
   basis_gene_method = c("argmax", "specificity"),
   stability_nboot = 0,
-  stability_frac = 0.8
+  stability_frac = 0.8,
+  rank_strategy = c("reuse", "refit", "direct")
 )
 }
 \arguments{
@@ -175,6 +176,11 @@ of the samples (see [nmf_stability()]); a `Stability` column is added to
 
 \item{stability_frac}{Fraction of samples drawn in each stability subsample
 (default 0.8); only used when `stability_nboot > 0`.}
+
+\item{rank_strategy}{Use "reuse" to reuse compatible sequential rank survey fits
+and fall back to direct fitting when unavailable. "refit" runs the survey
+and fits again. "direct" skips the survey. Parallel runs always fit directly
+after any requested sequential survey. Check provenance$rank_fit_sources.}
 }
 \value{
 Invisibly, an S3 object of class `nmf_profile` (a list underneath, so

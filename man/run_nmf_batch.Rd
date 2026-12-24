@@ -26,9 +26,10 @@ is written.}
 pass `expression_data`, `output_prefix`, or `run_id`; the driver sets those
 per cohort.}
 
-\item{skip_existing}{Logical. If `TRUE` (the default), a cohort whose results
-directory already exists is not re-run; its summary is loaded from disk and
-still included in the consolidated output.}
+\item{skip_existing}{Logical. If TRUE, reuse only a complete checkpoint
+with matching cohort, input, settings, software and verified output files.
+Otherwise retain old outputs and write a fresh attempt. Supply named options.
+Batch_Runs.tsv lists the active directory for each cohort.}
 
 \item{on_error}{One of `"continue"` (the default; log the failing cohort and
 carry on) or `"stop"` (abort the whole batch on the first cohort error).}
@@ -43,7 +44,8 @@ Invisibly, a list with:
       `consolidated_summary_df` (each tagged with its `Run_ID`).}
     \item{`failures`}{A data frame (`Cohort`, `Reason`) of cohorts that errored.}
     \item{`skipped`}{A character vector of cohorts skipped because their
-      results already existed.}
+      checkpoints passed validation.}
+    \item{`directories`}{Named paths to the current cohort outputs.}
   }
 }
 \description{
