@@ -107,10 +107,10 @@ conservation_flags <- function(models, ids, metadata, members, flag_threshold) {
 robustness_adaptive <- function(pair, data, shared, nperm, seed) {
   rules <- c("adaptive", "screened")
   if (!all(vapply(pair, function(x) x$status == "ok", logical(1)))) {
-    return(tibble::tibble(Rule = rules, Status = "missing_fit",
+    return(list(flags = NULL, rows = tibble::tibble(Rule = rules, Status = "missing_fit",
       TP = NA_integer_, FP = NA_integer_, FN = NA_integer_, Recall = NA_real_,
       Precision = NA_real_, Flagged = NA_integer_, Unknown = NA_integer_,
-      Partial = NA_integer_))
+      Partial = NA_integer_)))
   }
   metadata <- lapply(data, function(d)
     data.frame(Batch = factor(d$batch), row.names = colnames(d$x)))
@@ -118,7 +118,7 @@ robustness_adaptive <- function(pair, data, shared, nperm, seed) {
     nperm = nperm, metadata = metadata, seed = seed)
   edges <- result$comparisons
   chosen <- edges[edges$Same_Program, ]
-  dplyr::bind_rows(lapply(rules, function(rule) {
+  rows <- dplyr::bind_rows(lapply(rules, function(rule) {
     row <- score_robustness_links(pair, result, shared, screened = rule == "screened")
     row$Rule <- rule
     row$Flagged <- sum(chosen$Flag, na.rm = TRUE)
@@ -126,4 +126,5 @@ robustness_adaptive <- function(pair, data, shared, nperm, seed) {
     row$Partial <- sum(chosen$Partial_Candidate)
     row
   }))
+  list(rows = rows, flags = result$members[, c("Cohort", "Factor", "Flag")])
 }

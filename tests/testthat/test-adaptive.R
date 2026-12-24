@@ -57,6 +57,9 @@ test_that("adaptive diagnostics share the fixed benchmark fits", {
     adaptive_nperm = 19, output_dir = out)
   expect_equal(nrow(x$fits), 4)
   expect_equal(nrow(x$adaptive), 4)
+  expect_equal(nrow(x$fixed_screened), nrow(x$links))
+  expect_true(all(x$fixed_screened$TP <= x$links$TP))
+  expect_true(all(x$fixed_screened$FP <= x$links$FP))
   expect_true(all(x$adaptive$Status == "ok"))
   a <- x$adaptive[x$adaptive$Rule == "adaptive", ]
   b <- x$adaptive[x$adaptive$Rule == "screened", ]
