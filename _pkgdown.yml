@@ -41,6 +41,8 @@ reference:
 - title: Synthetic validation
   contents:
   - nmf_benchmark
+  - nmf_robustness
+  - nmf_robustness_plot
 - title: Cross-run and validation
   desc: Compare, project, and assess the stability of factors.
   contents:
