@@ -27,7 +27,9 @@ test_that("verified batches resume, and modified files or settings trigger a new
     calls <<- calls + 1L
     dirs <- NMFprofileR:::setup_directories(output_prefix)
     bundle <- file.path(dirs$main, "A_nmf_profile.rds")
-    paths <- c(bundle, file.path(dirs$nmf_core, "NMF_Result_Object_Rank_k2.rds"),
+    paths <- c(file.path(dirs$sample_assignments,
+                         c("Activity_Rank_k2.tsv", "Activity_Summary_Rank_k2.tsv")),
+               bundle, file.path(dirs$nmf_core, "NMF_Result_Object_Rank_k2.rds"),
                file.path(dirs$summaries, c("Consolidated_Summary.tsv", "Enrichment_Status.tsv")))
     for (f in paths) writeLines("fixture", f)
     NMFprofileR:::write_output_manifest(dirs)
@@ -104,6 +106,6 @@ test_that("real direct fits resume only after complete disk output", {
   again <- run()
   expect_identical(again$skipped, "pilot")
   expect_equal(first$consolidated, again$consolidated)
-  unlink(file.path(first$directories["pilot"], "NMF_Core_Objects", "NMF_Result_Object_Rank_k2.rds"))
+  unlink(file.path(first$directories["pilot"], "Sample_Assignments", "Activity_Rank_k2.tsv"))
   expect_length(run()$skipped, 0L)
 })

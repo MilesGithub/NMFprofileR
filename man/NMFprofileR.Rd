@@ -32,10 +32,11 @@ NMFprofileR(
   nmf_cores = NULL,
   max_query_size = 10000,
   enrichment_cache = NULL,
-  basis_gene_method = c("argmax", "specificity"),
+  basis_gene_method = c("argmax", "specificity", "normalized"),
   stability_nboot = 0,
   stability_frac = 0.8,
-  rank_strategy = c("reuse", "refit", "direct")
+  rank_strategy = c("reuse", "refit", "direct"),
+  activity_min_margin = 0
 )
 }
 \arguments{
@@ -103,13 +104,13 @@ rownames of `expression_data`: `"collapse_max"` (the default) keeps the
 per-sample maximum across duplicate rows (the most expressed probe),
 `"collapse_mean"` averages them, and `"error"` stops with a message.}
 
-\item{emit_marker_genes}{A logical value. If TRUE, in addition to the argmax
+\item{emit_marker_genes}{A logical value. If TRUE, in addition to the primary
 basis-gene assignment the pipeline also extracts factor-specific marker
 genes (`NMF::extractFeatures`, Kim-Park specificity) and runs enrichment on
 them, emitting `Marker_Genes_*` and `Marker_Enrichment_*` outputs alongside
-the argmax results. Defaults to FALSE: markers are opt-in because computing
+the primary results. Defaults to FALSE: markers are opt-in because computing
 them runs a second g:Profiler query per rank (roughly doubling the network
-work), which matters most for batch use. The argmax assignment is always the
+work), which matters most for batch use. The selected basis method determines the
 primary output. Regardless of this setting the return value always carries
 the `marker_genes` and `enrichment$markers` elements (empty when FALSE).}
 
@@ -166,7 +167,7 @@ basis-gene output (the exported `Basis_Genes_*` tables, the enrichment
 input, and the heatmap grouping). `"argmax"` (the default) assigns every
 gene to its dominant factor; `"specificity"` instead uses the sharper
 Kim-Park specificity markers (`NMF::extractFeatures`), leaving many genes
-unassigned. Changing this changes the primary scientific output.}
+unassigned. "normalized" selects the largest L1-normalized basis loading and omits zero rows and ties within 1e-12 in share. Changing this changes the primary scientific output.}
 
 \item{stability_nboot}{Integer. If greater than 0, factor stability is
 assessed for each rank by refitting on `stability_nboot` random subsamples
@@ -181,6 +182,8 @@ of the samples (see [nmf_stability()]); a `Stability` column is added to
 and fall back to direct fitting when unavailable. "refit" runs the survey
 and fits again. "direct" skips the survey. Parallel runs always fit directly
 after any requested sequential survey. Check provenance$rank_fit_sources.}
+
+\item{activity_min_margin}{Ambiguity threshold in [0,1] for normalized activity only.}
 }
 \value{
 Invisibly, an S3 object of class `nmf_profile` (a list underneath, so
@@ -191,10 +194,10 @@ Invisibly, an S3 object of class `nmf_profile` (a list underneath, so
     \item{`rank_metrics`}{A data frame of quality metrics from the
       `NMF::nmfEstimateRank` rank survey (empty if the survey failed).}
     \item{`fits`}{A named list of the fitted `NMFfit` objects, keyed by rank.}
-    \item{`basis_genes`}{A named list of per-rank basis-gene tables (every
-      gene to its dominant factor, by argmax).}
+    \item{`basis_genes`}{A named list of per-rank basis-gene tables using the selected method.}
     \item{`marker_genes`}{A named list of per-rank factor-specific marker-gene
       tables (specificity-scored; only when `emit_marker_genes = TRUE`).}
+    \item{`activity`}{Per-rank contributions and summaries from nmf_activity().}
     \item{`sample_assignments`}{A named list of per-rank sample-assignment
       tables (sample to dominant factor, with silhouette widths).}
     \item{`enrichment`}{A list with `per_factor`, `combined`, and `markers`
