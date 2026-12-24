@@ -11,6 +11,61 @@
 
 ---
 
+## Cross-cohort conservation in 0.9.0
+
+Compare one fitted rank per cohort without refitting or requesting enrichment.
+Use trusted active batch directories, a named list of profiles, or gene-by-factor
+basis matrices with unique row names.
+
+```r
+w <- diag(12)
+rownames(w) <- paste0("gene", 1:12)
+fits <- list(A = w[, 1:2], B = w[, c(3, 1)], C = w[, c(1, 4)])
+g <- nmf_conservation(fits, threshold = 0.7, nperm = 99, seed = 42)
+g$programs
+g$members
+nmf_conservation_plot(g, "heatmap")
+nmf_conservation_plot(g, "network")
+
+# With an existing batch, specify a common rank or named ranks per cohort.
+# g <- nmf_conservation(batch$directories, ranks = 3, output_dir = "comparison")
+```
+
+The synthetic first program occurs in all three cohorts. Three other
+programs appear once. A single-cohort result can reflect filtering, rank
+choice or limited power. It does not establish cancer specificity.
+
+1. **Define the comparison.** Use comparable preprocessing and prespecify
+   ranks. The common gene intersection is sorted by identifier. Review
+   coverage before interpreting results. The default minimum of ten genes
+   is a software guard, not a biological validation criterion. Constant
+   factors are listed in excluded. A cohort with no usable factor stops
+   analysis so the denominator cannot shrink silently.
+2. **Match factors.** Normalize columns to unit sum on the shared genes.
+   Use complete linkage on one minus signed Pearson correlation with
+   same-cohort pairs barred. All members must meet the chosen cutoff
+   pairwise. A qualifying pair can be separated by stronger competing
+   links. Inspect Qualified and Same_Program in comparisons, using From
+   and To to look up member IDs. Ties may depend on factor order.
+3. **Describe programs.** Recurrence is represented cohorts divided by
+   input cohorts. Consensus weights average member columns equally.
+   Jaccard overlap uses exclusive maximum normalized loading within each
+   cohort, omitting ties and zero rows. Empty unions yield missing values.
+   This overlap is a separate diagnostic. It does not drive clustering.
+4. **Assess recurrence.** By default testing is off. Each permutation
+   fixes the first cohort and independently shuffles gene labels in every
+   other cohort, applying one shuffle to all its factors. Repeat clustering
+   and retain the largest group size. P_Max is (1 + the number of null
+   maxima at least as large as observed support) / (1 + nperm). This
+   tests against a global gene-exchangeability null. Gene dependence,
+   expression differences and shared technical effects can violate that
+   assumption. The procedure does not correct for trying multiple ranks
+   or cutoffs. Inspect sensitivity and validate on independent data.
+
+An optional new output directory receives six TSV tables and
+conservation.rds, including settings, basis fingerprints and null maxima.
+No existing analysis directories are modified.
+
 ## Multi-rank factor persistence in 0.8.0
 
 Use a saved profile to explore relationships without refitting or querying
