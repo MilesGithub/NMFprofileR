@@ -49,6 +49,13 @@ results.
 - [`nmf_lineage_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_lineage_plot.md)
   : Plot primary paths and secondary links across ranks
 
+## Cross-cohort conservation
+
+- [`nmf_conservation()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_conservation.md)
+  : Compare factor programs across cohorts
+- [`nmf_conservation_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_conservation_plot.md)
+  : Plot cross-cohort similarity or a program network
+
 ## Cross-run and validation
 
 Compare, project, and assess the stability of factors.

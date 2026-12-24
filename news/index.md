@@ -1,5 +1,14 @@
 # Changelog
 
+## NMFprofileR 0.9.0
+
+- Add nmf_conservation for cohort-exclusive complete-linkage matching,
+  normalized consensus profiles, gene overlap and recurrence.
+- Add optional permutation tests against the largest null program size,
+  signed heatmaps and cohort-by-program networks.
+- Support active batch directories and per-cohort rank selection. Export
+  comparisons, membership, coverage, exclusions, consensus and settings.
+
 ## NMFprofileR 0.8.0
 
 - Trace primary paths and secondary relationships between consecutive
