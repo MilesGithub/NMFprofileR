@@ -5,7 +5,7 @@
 nmf_robustness(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
   scenarios = NULL, methods = c("brunet", "lee"), nrun = 2L,
   recovery = 0.7, thresholds = c(0.5, 0.7, 0.9),
-  seed = 123456L, output_dir = NULL)
+  seed = 123456L, output_dir = NULL, adaptive_nperm = 0L)
 }
 \arguments{
 \item{samples}{Number of samples per cohort, at least twice the largest rank.}
@@ -18,6 +18,7 @@ rare, noise, batch, drift, combined and null. NULL selects all.}
 \item{recovery}{Minimum positive truth correlation, at most one.}
 \item{thresholds}{Positive cross-cohort cutoffs up to one.}
 \item{seed}{Nonnegative base seed.}
+\item{adaptive_nperm}{Zero disables adaptive comparisons. Use at least 19 permutations to score adaptive and screened links on the same fits.}
 \item{output_dir}{Optional new directory for tables, figures and RDS.}
 }
 \description{

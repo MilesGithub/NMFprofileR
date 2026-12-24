@@ -190,6 +190,7 @@ nmf_coherence <- function(profiles, conservation = NULL, lineage_threshold = 0.7
       filtered_sha256 = lapply(profiles, function(p) p$provenance$run_parameters$filtered_sha256),
       lineage_threshold = if (is.null(conservation)) lineage_threshold,
       conservation_threshold = conservation$settings$threshold,
+      conservation_settings = conservation$settings,
       redundancy = redundancy, go_sha256 = if (!is.null(go_sets)) run_hash(go_sets)))
   if (!is.null(output_dir)) {
     if (!is.character(output_dir) || length(output_dir) != 1L || is.na(output_dir) ||

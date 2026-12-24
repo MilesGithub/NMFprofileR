@@ -62,10 +62,11 @@ jobs:
         shell: /usr/bin/time -v Rscript {0}
         run: |
           library(NMFprofileR)
-          x <- nmf_robustness(output_dir = "robustness-results")
+          x <- nmf_robustness(adaptive_nperm = 199L, output_dir = "robustness-results")
           write.csv(x$summary, stdout(), row.names = FALSE)
           write.csv(x$differences, stdout(), row.names = FALSE)
-          stopifnot(nrow(x$fits) == 400L, nrow(x$links) == 600L,
+          stopifnot(nrow(x$adaptive) == 400L, all(x$adaptive$Status == "ok"),
+                    nrow(x$fits) == 400L, nrow(x$links) == 600L,
                     all(x$fits$Status == "ok"), all(x$links$Status == "ok"))
       - uses: actions/upload-artifact@v4
         if: always()

@@ -11,6 +11,57 @@
 
 ---
 
+## Adaptive matching and confounder review in 0.13.0
+
+Fixed matching at 0.7 remains the default. Use the same saved fits for
+an exploratory sensitivity analysis. Each metadata frame needs sample IDs
+as row names. Use factors for categorical batch codes.
+
+```r
+profiles <- list(A = profile_a, B = profile_b)
+meta <- list(A = metadata_a, B = metadata_b)
+fixed <- nmf_conservation(profiles, ranks = 3)
+adaptive <- nmf_conservation(profiles, ranks = 3, matching = "adaptive",
+                             metadata = meta, nperm = 999, seed = 42)
+subset(adaptive$comparisons, Same_Program)
+adaptive$confounders
+nmf_confounders(profile_a$fits[["3"]], metadata_a)
+```
+
+**Adaptive rule.** Weight signed Pearson correlation by 0.75 and exclusive
+gene-set Jaccard by 0.25. Empty unions contribute zero overlap. Shuffle
+shared gene labels jointly for loadings and memberships within each cohort
+except the first. Record the maximum score over all cross-cohort pairs on
+each draw. Pair_P_Max is (1 + number of maxima at least as large as the
+observed score) / (1 + nperm), with numerical ties counted against a match.
+This estimates a tail probability under a global gene-exchangeability null.
+The effective score cutoff changes with the cohort collection. By default
+require Pair_P_Max at most 0.05 and correlation at least 0.4. Complete
+linkage uses only eligible edges and enforces one factor per cohort.
+Partial_Candidate identifies selected links below the legacy 0.7 cutoff.
+This flag alone cannot establish partial biological conservation.
+
+The adaptive default uses 199 permutations. Increase this for more precise
+tail estimates. Program P_Max is unavailable in adaptive mode. Correlated
+genes, shared nuisance effects and repeated tuning can undermine null
+calibration. Treat weights, cutoffs and covariate flags as exploratory.
+
+**Review flags.** Relative activity is compared with each covariate by
+Spearman correlation for numeric columns and correlation ratio eta for
+categorical columns. Absolute effects of at least 0.7 flag the factor.
+Fewer than four complete samples, constant variables or singleton groups
+yield unknown effects. A positive flag at either endpoint flags the link.
+With no positive flag, any unknown effect keeps the link status unknown.
+No adjustment is applied. Biological variation may track the same covariate.
+
+**Paired benchmark.** Set adaptive_nperm = 199 in nmf_robustness to add
+adaptive and adaptive_summary tables. The screened sensitivity analysis
+keeps only unflagged adaptive links with complete diagnostics, without
+rematching. It uses the same categorical batch proxy in every scenario.
+The proxy is associated with program 1 even when no technical signal was
+added. Compare TP and FP against the fixed rules in links. Flagged, Unknown
+and Partial counts refer to the original adaptive links for both rows.
+
 ## Paired robustness experiments in 0.12.0
 
 ```r
