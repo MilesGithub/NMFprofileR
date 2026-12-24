@@ -721,6 +721,7 @@ run_nmf_batch <- function(cohorts,
   dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
   disk <- !identical(dots$write_files, FALSE)
   records <- file.path(output_dir, ".nmf-checkpoints")
+  reusable <- stats::setNames(rep(FALSE, length(nms)), nms)
   if (disk) dir.create(records, showWarnings = FALSE, recursive = TRUE)
   locations <- stats::setNames(rep(NA_character_, length(nms)), nms)
 
@@ -738,16 +739,20 @@ run_nmf_batch <- function(cohorts,
     checkpoint <- file.path(records, paste0(safe_name, ".rds"))
     cli::cli_rule(left = "Cohort {i}/{length(cohorts)}: {name}")
 
+    key <- if (disk) tryCatch(batch_key(cohorts[[name]], name, dots), error = function(e) e)
+    if (disk && isTRUE(skip_existing) && !inherits(key, "error")) {
+      saved <- read_checkpoint(checkpoint, key, name)
+      if (!is.null(saved)) {
+        summaries[[name]] <- saved$summary
+        locations[name] <- saved$root
+        reusable[name] <- TRUE
+        skipped <- c(skipped, name)
+        next
+      }
+    }
     res <- tryCatch({
+      if (inherits(key, "error")) stop(key)
       if (disk) {
-        key <- batch_key(cohorts[[name]], name, dots)
-        saved <- if (isTRUE(skip_existing)) read_checkpoint(checkpoint, key, name)
-        if (!is.null(saved)) {
-          summaries[[name]] <- saved$summary
-          locations[name] <- saved$root
-          skipped <- c(skipped, name)
-          next
-        }
         # Retain older outputs. Never include stale files in a fresh manifest.
         if (file.exists(checkpoint) && !file.remove(checkpoint)) {
           stop("Could not invalidate old checkpoint")
@@ -763,7 +768,7 @@ run_nmf_batch <- function(cohorts,
       ))
       if (disk && !is.null(result$output_dirs$main)) {
         locations[name] <- result$output_dirs$main
-        write_checkpoint(checkpoint, key, name, result)
+        reusable[name] <- write_checkpoint(checkpoint, key, name, result)
       }
       result
     }, error = function(e) e)
@@ -801,7 +806,8 @@ run_nmf_batch <- function(cohorts,
       {
         readr::write_tsv(consolidated, out_path)
         ledger <- data.frame(Run_ID = nms, Directory = unname(locations),
-                             Reused = nms %in% skipped, Failed = nms %in% failed_cohorts)
+                             Reused = nms %in% skipped, Reusable = unname(reusable),
+                             Failed = nms %in% failed_cohorts)
         readr::write_tsv(ledger, file.path(output_dir, "Batch_Runs.tsv"))
       },
       error = function(e) cli::cli_alert_warning("Failed to write batch summary: {conditionMessage(e)}")

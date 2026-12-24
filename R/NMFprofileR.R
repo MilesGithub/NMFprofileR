@@ -208,6 +208,8 @@ NMFprofileR <- function(
     stop("nmf_rank must contain unique positive integers.", call. = FALSE)
   }
   rng_at_start <- RNGkind()
+  versions <- run_versions()
+  filter_id <- filter_hash(gene_list_filter_file)
   on_duplicate_genes <- match.arg(on_duplicate_genes)
   variance_scale <- match.arg(variance_scale)
   basis_gene_method <- match.arg(basis_gene_method)
@@ -268,7 +270,7 @@ NMFprofileR <- function(
   # Sequential execution (parallel = 0) on all platforms: NMF's parallel workers
   # cannot see the NMF namespace when it is called from another package, and it
   # is also required for reproducibility. See nmf_fit().
-  cli::cli_h2("Step 2: Performing NMF Rank Estimation Survey")
+  if (rank_strategy != "direct") cli::cli_h2("Step 2: Performing NMF Rank Estimation Survey")
 
   estim_real <- if (rank_strategy != "direct") tryCatch({
     do.call(NMF::nmfEstimateRank, list(
@@ -319,7 +321,7 @@ NMFprofileR <- function(
   failure_reasons <- character(0)
 
   fit_sources <- stats::setNames(rep("failed", length(nmf_rank)), as.character(nmf_rank))
-  output_complete <- TRUE
+  output_complete <- rank_strategy == "direct" || !is.null(estim_real)
   for (k in nmf_rank) {
     candidate <- if (rank_strategy == "reuse" && !isTRUE(nmf_parallel)) {
       survey_candidate(estim_real, k, expr_matrix)
@@ -583,7 +585,7 @@ NMFprofileR <- function(
       input_dimensions     = dim(expression_data),
       filtered_dimensions  = dim(expr_matrix),
       gene_list_filter_file = gene_list_filter_file,
-      filter_sha256        = filter_hash(gene_list_filter_file),
+      filter_sha256        = filter_id,
       on_duplicate_genes   = on_duplicate_genes,
       variance_scale       = variance_scale,
       basis_gene_method    = basis_gene_method,
@@ -602,7 +604,7 @@ NMFprofileR <- function(
       theme_sha256         = if (!is.null(custom_theme)) run_hash(custom_theme),
       write_files          = write_files,
       rng_kind             = rng_at_start,
-      software             = paste(names(run_versions()), run_versions(), sep = "="),
+      software             = paste(names(versions), versions, sep = "="),
       nmf_rank             = nmf_rank,
       nmf_method           = nmf_method,
       nmf_nrun             = nmf_nrun,
