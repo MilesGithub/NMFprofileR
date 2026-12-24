@@ -24,15 +24,21 @@ jobs:
           extra-packages: local::.
           dependencies: '"hard"'
       - name: Evaluate synthetic programs
-        shell: Rscript {0}
+        shell: /usr/bin/time -v Rscript {0}
         run: |
           library(NMFprofileR)
           x <- nmf_benchmark(samples = c(24, 48), noise = c(0.1, 1.5),
                              replicates = 2, nrun = 2, nboot = 3,
                              output_dir = "benchmark-results")
+          null <- nmf_benchmark(samples = 24, noise = c(0.1, 1.5),
+                                replicates = 2, nrun = 2, nboot = 0, shared = 0,
+                                output_dir = "benchmark-results/null")
+          write.csv(x$calibration, stdout(), row.names = FALSE)
           write.csv(x$summary, stdout(), row.names = FALSE)
           write.csv(x$programs, stdout(), row.names = FALSE)
-          stopifnot(nrow(x$fits) == 48L, nrow(x$programs) == 8L,
+          write.csv(null$programs, stdout(), row.names = FALSE)
+          stopifnot(all(null$fits$Status == "ok"), all(null$programs$Status == "ok"),
+                    nrow(x$fits) == 48L, nrow(x$programs) == 8L,
                     all(x$fits$Status == "ok"), all(x$programs$Status == "ok"))
       - uses: actions/upload-artifact@v4
         if: always()

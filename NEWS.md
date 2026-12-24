@@ -1,3 +1,10 @@
+# NMFprofileR 0.11.0
+
+* Add nmf_benchmark for seeded offline validation of recovery, assignments,
+  stability, persistence, cross-cohort matching and term overlap.
+* Include paired noise scenarios, a no-shared-program control, runtime
+  and retained size metrics, plus a Linux workflow with archived results.
+
 # NMFprofileR 0.10.0
 
 * Compare primary enrichment results across ranks and conserved programs

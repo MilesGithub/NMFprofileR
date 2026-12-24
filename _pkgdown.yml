@@ -38,6 +38,9 @@ reference:
   contents:
   - nmf_coherence
   - nmf_coherence_plot
+- title: Synthetic validation
+  contents:
+  - nmf_benchmark
 - title: Cross-run and validation
   desc: Compare, project, and assess the stability of factors.
   contents:
