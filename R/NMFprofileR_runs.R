@@ -83,6 +83,9 @@ write_checkpoint <- function(path, key, id, result) {
                 paste0("NMF_Core_Objects/NMF_Result_Object_Rank_k", ranks, ".rds"))
   if (isTRUE(result$provenance$run_parameters$stability_nboot > 0))
     required <- c(required, paste0("Summaries/Stability_Draws_Rank_k", ranks, ".tsv"))
+  if (!is.null(result$provenance$run_parameters$lineage_threshold))
+    required <- c(required, "Plots/Factor_Lineage.pdf",
+      paste0("Summaries/Lineage_", c("nodes", "edges", "paths", "comparisons"), ".tsv"))
   if (anyNA(hashes) || !all(required %in% names(hashes))) return(FALSE)
   tmp <- tempfile(tmpdir = dirname(path))
   on.exit(unlink(tmp), add = TRUE)

@@ -16,6 +16,50 @@ consolidated summary and consensus maps.
 
 ------------------------------------------------------------------------
 
+## Multi-rank factor persistence in 0.8.0
+
+Use a saved profile to explore relationships without refitting or querying
+enrichment services. Supply an existing result with two or more ranks.
+
+```r
+g <- nmf_lineage(result, threshold = 0.7)
+g$paths
+subset(g$edges, Split | Merge)
+nmf_lineage_plot(g)
+```
+
+Ranks are inferred from basis column counts. Use one cohort and the same
+preprocessing throughout. Genes are aligned by ID and must match exactly.
+Only k and k + 1 are compared. A missing rank starts a new block.
+The comparisons table retains all signed Pearson correlations, including
+undefined values for constant columns. The edges table keeps every finite
+correlation at or above the cutoff. The default 0.7 is an exploratory
+choice. Repeat with several cutoffs to assess sensitivity.
+
+- **Relationships.** Multiple children indicate a candidate split.
+  Multiple parents indicate a candidate merge. Both flags can occur on
+  one edge. A child of a split with just one parent is a refinement.
+  Emergence and loss indicate no qualifying incoming or outgoing link
+  where comparison was possible. Boundary and undefined indicate missing
+  neighbors and unavailable correlations, respectively.
+- **Primary paths.** At each transition, one-to-one assignment maximizes
+  total qualifying correlation. Solid links follow those matches. Dashed
+  links retain the other relationships. Numbers inside nodes are local
+  factor indices. Tied optima can change which path gets the primary link.
+- **Persistence.** Divide the number of primary links in the path by the
+  number of rank transitions in its contiguous block. A path spanning
+  ranks 3 through 5 in a block covering 2 through 6 scores 2/4 = 0.5.
+  Single-rank blocks and factors without valid comparisons have missing
+  scores. Mean_Correlation measures strength separately. Paths that start
+  late have fewer opportunities to span the block.
+
+Set `lineage_threshold = 0.7` in NMFprofileR or run_nmf_batch to opt in.
+The result adds `$lineage` and consolidated Path, Persistence, Origin and
+Fate columns. Files include four Lineage_*.tsv tables in Summaries and
+Plots/Factor_Lineage.pdf. Path IDs are local to a run. These links describe
+similarity across fitted ranks. They do not establish biological ancestry,
+independent replication or stability under sample resampling.
+
 ## Factor stability in 0.7.0
 
 Stability remains opt-in. To examine a preprocessed matrix at one rank:

@@ -119,6 +119,7 @@
 #'   Kim-Park specificity markers (`NMF::extractFeatures`), leaving many genes
 #'   unassigned. "normalized" selects the largest L1-normalized basis loading and omits zero rows and ties within 1e-12 in share. Changing this changes the primary scientific output.
 #' @param stability_sampling Subsample without replacement or bootstrap with replacement. Bootstrap ignores stability_frac.
+#' @param lineage_threshold Optional positive correlation cutoff up to one for nmf_lineage. NULL disables tracking.
 #' @param stability_threshold Minimum positive basis correlation for recovery, at most one.
 #' @param stability_nboot Integer. If greater than 0, factor stability is
 #'   assessed for each rank by refitting on `stability_nboot` random subsamples
@@ -159,6 +160,7 @@
 #'       the run, or `NULL` when `write_files = FALSE`.}
 #'     \item{`failures`}{A data frame (columns `Rank`, `Reason`) of ranks whose
 #'       NMF fit failed and were skipped; empty when every rank succeeded.}
+#'     \item{`lineage`}{Cross-rank relationships when enabled with at least two successful fits, otherwise NULL.}
 #'     \item{`stability_draws`}{Per-rank resampling diagnostics when enabled.}
 #'     \item{`stability`}{A named list (by rank) of per-factor stability tibbles,
 #'       present only when `stability_nboot > 0` (otherwise an empty list).}
@@ -207,10 +209,15 @@ NMFprofileR <- function(
     rank_strategy = c("reuse", "refit", "direct"),
     activity_min_margin = 0,
     stability_sampling = c("subsample", "bootstrap"),
-    stability_threshold = 0.8
+    stability_threshold = 0.8,
+    lineage_threshold = NULL
 ) {
   rank_strategy <- match.arg(rank_strategy)
   validate_activity_margin(activity_min_margin)
+  if (!is.null(lineage_threshold)) {
+    validate_lineage_threshold(lineage_threshold)
+    if (length(nmf_rank) < 2L) stop("Lineage requires at least two ranks.")
+  }
   stability_sampling <- match.arg(stability_sampling)
   if (!is.numeric(stability_nboot) || length(stability_nboot) != 1L ||
       !is.finite(stability_nboot) || stability_nboot < 0)
@@ -567,6 +574,29 @@ NMFprofileR <- function(
       consolidated_summary_df <- dplyr::left_join(consolidated_summary_df, stability_all,
                                                   by = c("Rank", "Factor"))
     }
+    lineage <- NULL
+    if (!is.null(lineage_threshold) && length(fits_by_rank) >= 2L) {
+      lineage <- nmf_lineage(fits_by_rank, lineage_threshold)
+      cols <- c("Rank", "Factor", "Path", "Persistence", "Origin", "Fate")
+      labels <- lineage$nodes[, cols]
+      labels$Path <- paste0("Path_", labels$Path)
+      consolidated_summary_df <- dplyr::left_join(
+        consolidated_summary_df, labels, by = c("Rank", "Factor"))
+      if (isTRUE(write_files)) {
+        for (part in c("nodes", "edges", "paths", "comparisons")) {
+          readr::write_tsv(lineage[[part]],
+            file.path(dirs$summaries, paste0("Lineage_", part, ".tsv")))
+        }
+        tryCatch(
+          ggplot2::ggsave(file.path(dirs$plots, "Factor_Lineage.pdf"),
+            plot = nmf_lineage_plot(lineage), units = "in", limitsize = FALSE,
+            width = max(8, 4 + length(fits_by_rank)), height = max(5, 2 + nrow(lineage$paths) * .4)),
+          error = function(e) {
+            output_complete <<- FALSE
+            cli::cli_alert_warning("Lineage plot failed: {conditionMessage(e)}")
+          })
+      }
+    }
     # Stamp the run identifier (P2) as a leading column so summaries from many
     # runs can be pooled and traced. Character, so downstream numeric-column
     # selection (e.g. the summary heatmap) ignores it.
@@ -624,6 +654,8 @@ NMFprofileR <- function(
       stability_frac       = stability_frac,
       stability_sampling   = stability_sampling,
       stability_threshold  = stability_threshold,
+      lineage_threshold    = lineage_threshold,
+      lineage_matching     = if (!is.null(lineage_threshold)) "adjacent_positive_pearson_LSAP",
       stability_matching   = "positive_pearson_LSAP",
       activity_normalization = "basis_L1",
       activity_min_margin  = activity_min_margin,
@@ -692,6 +724,7 @@ NMFprofileR <- function(
       failures = failures,
       stability = stability_by_rank,
       stability_draws = stability_draws,
+      lineage = lineage,
       output_dirs = if (isTRUE(write_files)) dirs else NULL,
       runtime = runtime,
       provenance = provenance
