@@ -65,7 +65,8 @@ jobs:
           x <- nmf_robustness(adaptive_nperm = 199L, output_dir = "robustness-results")
           write.csv(x$summary, stdout(), row.names = FALSE)
           write.csv(x$differences, stdout(), row.names = FALSE)
-          stopifnot(nrow(x$adaptive) == 400L, all(x$adaptive$Status == "ok"),
+          stopifnot(nrow(x$fixed_screened) == 600L, all(x$fixed_screened$Status == "ok"),
+                    nrow(x$adaptive) == 400L, all(x$adaptive$Status == "ok"),
                     nrow(x$fits) == 400L, nrow(x$links) == 600L,
                     all(x$fits$Status == "ok"), all(x$links$Status == "ok"))
       - uses: actions/upload-artifact@v4

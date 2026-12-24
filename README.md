@@ -60,11 +60,11 @@ With no positive flag, any unknown effect keeps the link status unknown.
 No adjustment is applied. Biological variation may track the same covariate.
 
 **Paired benchmark.** Set adaptive_nperm = 199 in nmf_robustness to add
-adaptive and adaptive_summary tables. The screened sensitivity analysis
-keeps only unflagged adaptive links with complete diagnostics, without
+adaptive, adaptive_summary and fixed_screened tables. Both sensitivity analyses
+keep only unflagged links with complete diagnostics, without
 rematching. It uses the same categorical batch proxy in every scenario.
 The proxy is associated with program 1 even when no technical signal was
-added. Compare TP and FP against the fixed rules in links. Flagged, Unknown
+added. Compare TP and FP against the fixed rules in links and fixed_screened. Flagged, Unknown
 and Partial counts refer to the original adaptive links for both rows.
 
 ## Paired robustness experiments in 0.12.0

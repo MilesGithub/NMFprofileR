@@ -68,12 +68,20 @@ robustness_fit <- function(data, method, nrun, seed, cutoff) {
        error = sqrt(sum((data$x - z$W %*% z$A)^2) / sum(data$x^2)))
 }
 
-robustness_links <- function(pair, threshold, shared) {
+robustness_links <- function(pair, threshold, shared, flags = NULL) {
   if (!all(vapply(pair, function(x) x$status == "ok", logical(1))))
     return(tibble::tibble(Status = "missing_fit", TP = NA_integer_, FP = NA_integer_,
                            FN = NA_integer_, Recall = NA_real_, Precision = NA_real_))
   groups <- nmf_conservation(lapply(pair, function(x) x$basis), threshold = threshold)
-  score_robustness_links(pair, groups, shared)
+  if (!is.null(flags)) {
+    m <- groups$members
+    if (!identical(m$Cohort, flags$Cohort) || !identical(m$Factor, flags$Factor))
+      stop("Inconsistent factor IDs across matching rules.")
+    e <- groups$comparisons
+    groups$comparisons$Flag <- flags$Flag[match(e$From, m$ID)] |
+      flags$Flag[match(e$To, m$ID)]
+  }
+  score_robustness_links(pair, groups, shared, screened = !is.null(flags))
 }
 
 score_robustness_links <- function(pair, groups, shared, screened = FALSE) {
@@ -160,7 +168,7 @@ nmf_robustness <- function(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
     stop("Provide a new output directory.")
   withr::local_seed(seed)
   fits <- factors <- reps <- links <- list()
-  adaptive_rows <- list()
+  adaptive_rows <- screened_rows <- list()
   for (k in ranks) for (b in seq_len(replicates)) for (scenario in scenarios) {
     base <- seed + 4 * ((match(k, ranks) - 1) * replicates + b - 1)
     cohorts <- c("A", "B")
@@ -191,9 +199,14 @@ nmf_robustness <- function(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
       if (adaptive_nperm > 0L) {
         extra <- robustness_adaptive(pair, data, shared, adaptive_nperm, base)
         adaptive_rows[[length(adaptive_rows) + 1L]] <- tibble::tibble(
-          !!!tag, Shared = shared, Permutation_Seed = base, !!!extra)
+          !!!tag, Shared = shared, Permutation_Seed = base, !!!extra$rows)
       }
       for (t in thresholds) {
+        if (adaptive_nperm > 0L) {
+          screened <- robustness_links(pair, t, shared, extra$flags)
+          screened_rows[[length(screened_rows) + 1L]] <- tibble::tibble(
+            !!!tag, Threshold = t, Shared = shared, !!!screened)
+        }
         result <- robustness_links(pair, t, shared)
         links[[length(links) + 1L]] <- tibble::tibble(!!!tag, Threshold = t, Shared = shared, !!!result)
       }
@@ -220,6 +233,7 @@ nmf_robustness <- function(samples = 48L, ranks = c(3L, 5L), replicates = 5L,
   if (adaptive_nperm > 0L) {
     out$settings$adaptive_nperm <- adaptive_nperm
     out$settings$screen <- "batch_eta_0.7"
+    out$fixed_screened <- dplyr::bind_rows(screened_rows)
     out$adaptive <- dplyr::bind_rows(adaptive_rows)
     out$adaptive_summary <- robustness_summary(out$adaptive, c(keys, "Rule"),
       c("Recall", "Precision", "TP", "FP", "FN"))
