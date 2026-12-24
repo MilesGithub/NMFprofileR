@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">NMFprofileR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.11.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -63,10 +63,39 @@
 <hr>
 </div>
 <div class="section level2">
+<h2 id="synthetic-validation-in-0110">Synthetic validation in 0.11.0<a class="anchor" aria-label="anchor" href="#synthetic-validation-in-0110"></a>
+</h2>
+<p>Run a small, offline experiment with known truth. A second run with no shared programs measures spurious cross-cohort links.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/nmf_benchmark.html">nmf_benchmark</a></span><span class="op">(</span>samples <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">24</span>, <span class="fl">48</span><span class="op">)</span>, noise <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">1.5</span><span class="op">)</span>,</span>
+<span>                   replicates <span class="op">=</span> <span class="fl">2</span>, nrun <span class="op">=</span> <span class="fl">2</span>, nboot <span class="op">=</span> <span class="fl">3</span>, shared <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>                   output_dir <span class="op">=</span> <span class="st">"benchmark"</span><span class="op">)</span></span>
+<span><span class="va">b</span><span class="op">$</span><span class="va">summary</span></span>
+<span><span class="va">b</span><span class="op">$</span><span class="va">calibration</span></span>
+<span><span class="va">b</span><span class="op">$</span><span class="va">programs</span></span>
+<span><span class="va">control</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/nmf_benchmark.html">nmf_benchmark</a></span><span class="op">(</span>shared <span class="op">=</span> <span class="fl">0</span>, nboot <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span></code></pre></div>
+<p>Each cohort has three true programs and 72 genes in six disjoint blocks. An active block has baseline loading 1.035 versus 0.035 elsewhere, multiplied by uniform jitter from 0.75 to 1.25 and normalized to unit column sum. Unit-rate exponential activities receive a rotating two-unit boost. Independent exponential noise is multiplied by the specified noise level and mean signal. Noise comparisons reuse latent data and starting seeds. The cohorts share the first specified blocks and have distinct remaining blocks. The default is a small diagnostic run. Larger studies should increase independent replicates, starts and refits and vary the cutoff.</p>
+<ul>
+<li>
+<strong>Recovery.</strong> Fit Brunet NMF at ranks 2, 3 and 4. Match to truth by maximum total positive Pearson correlation, scoring unmatched truth factors zero. Recovery divides qualifying matches by three. Precision divides them by fitted rank. Relative_Error is relative Frobenius error.</li>
+<li>
+<strong>Assignment baseline.</strong> Compare raw W and H argmax with L1-normalized loadings and adjusted activities on the same fit. Both use the same positive matches before thresholding. Unmatched winners are incorrect. Gene accuracy covers the 36 active genes. Sample accuracy uses the largest true activity. Ties use the first index.</li>
+<li>
+<strong>Diagnostics.</strong> Inspect truth recovery within stability and persistence bins. These scores are descriptive, not calibrated probabilities. Subsampling retains 80% of samples. Missing ranks disable persistence. Inspect Valid_Refits and failed attempts before interpreting averages.</li>
+<li>
+<strong>Recurrence.</strong> At rank three, count a link as correct only if both factors recover the same planted program at the cutoff. Missing pairs remain explicit. Precision without predictions and recall without shared truth are undefined.</li>
+<li>
+<strong>Functional control.</strong> Test normalized gene sets against the six planted blocks using upper-tail hypergeometric tests and within-factor BH adjustment at 0.05. Correct_Term_Pairs counts correct links where both members recover the expected annotation. This tests implementation on synthetic truth and cannot establish independent biological validity.</li>
+<li>
+<strong>Resources.</strong> Fit_Seconds excludes downstream scoring and refits. Fit_MiB is retained fit size. The Linux benchmark workflow separately logs peak resident memory for the complete R process. Machine, package versions and load affect timings.</li>
+</ul>
+<p>The optional new output directory contains five TSV tables and a complete RDS bundle. The GitHub benchmark workflow archives both experiments.</p>
+</div>
+<div class="section level2">
 <h2 id="functional-coherence-in-0100">Functional coherence in 0.10.0<a class="anchor" aria-label="anchor" href="#functional-coherence-in-0100"></a>
 </h2>
 <p>Do factors with similar gene loadings also share enriched processes? Use saved profiles to answer this question without refitting or calling g:Profiler. Only primary basis queries are included. Pooled and marker queries stay separate.</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Within a cohort, recompute primary paths from existing fits.</span></span>
 <span><span class="va">paths</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/nmf_coherence.html">nmf_coherence</a></span><span class="op">(</span><span class="va">profile</span>, lineage_threshold <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span></span>
 <span></span>
@@ -87,7 +116,7 @@
 <h2 id="cross-cohort-conservation-in-090">Cross-cohort conservation in 0.9.0<a class="anchor" aria-label="anchor" href="#cross-cohort-conservation-in-090"></a>
 </h2>
 <p>Compare one fitted rank per cohort without refitting or requesting enrichment. Use trusted active batch directories, a named list of profiles, or gene-by-factor basis matrices with unique row names.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">w</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">12</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">w</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"gene"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">12</span><span class="op">)</span></span>
 <span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>A <span class="op">=</span> <span class="va">w</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">]</span>, B <span class="op">=</span> <span class="va">w</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">1</span><span class="op">)</span><span class="op">]</span>, C <span class="op">=</span> <span class="va">w</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">4</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
@@ -116,7 +145,7 @@
 <h2 id="multi-rank-factor-persistence-in-080">Multi-rank factor persistence in 0.8.0<a class="anchor" aria-label="anchor" href="#multi-rank-factor-persistence-in-080"></a>
 </h2>
 <p>Use a saved profile to explore relationships without refitting or querying enrichment services. Supply an existing result with two or more ranks.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">g</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/nmf_lineage.html">nmf_lineage</a></span><span class="op">(</span><span class="va">result</span>, threshold <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span></span>
 <span><span class="va">g</span><span class="op">$</span><span class="va">paths</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">g</span><span class="op">$</span><span class="va">edges</span>, <span class="va">Split</span> <span class="op">|</span> <span class="va">Merge</span><span class="op">)</span></span>
@@ -136,7 +165,7 @@
 <h2 id="factor-stability-in-070">Factor stability in 0.7.0<a class="anchor" aria-label="anchor" href="#factor-stability-in-070"></a>
 </h2>
 <p>Stability remains opt-in. To examine a preprocessed matrix at one rank:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/nmf_stability.html">nmf_stability</a></span><span class="op">(</span><span class="va">m</span>, rank <span class="op">=</span> <span class="fl">3</span>, nboot <span class="op">=</span> <span class="fl">30</span>, sampling <span class="op">=</span> <span class="st">"bootstrap"</span>,</span>
 <span>                   threshold <span class="op">=</span> <span class="fl">0.8</span>, seed <span class="op">=</span> <span class="fl">123456</span>, details <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">s</span><span class="op">$</span><span class="va">summary</span></span>
@@ -155,7 +184,7 @@
 <h2 id="normalized-activity-and-gene-assignment-in-060">Normalized activity and gene assignment in 0.6.0<a class="anchor" aria-label="anchor" href="#normalized-activity-and-gene-assignment-in-060"></a>
 </h2>
 <p>For a genes-by-factors basis W and factors-by-samples coefficients H, let s be the column sums of W. Divide each nonzero basis column by its sum and multiply the corresponding row of H by the same sum. The product is unchanged. Each adjusted coefficient measures the factor’s contribution to reconstructed expression summed over the retained genes. Divide by the sample total for relative activity. These shares describe the fitted expression scale and depend on filtering and rank. They do not estimate cell fractions.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">w</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">0</span><span class="op">)</span>, B <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span><span class="op">)</span>, shared <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">h</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>pure <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0</span><span class="op">)</span>, mixed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">3</span><span class="op">)</span>, equal <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">a</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/nmf_activity.html">nmf_activity</a></span><span class="op">(</span><span class="va">w</span>, <span class="va">h</span>, min_margin <span class="op">=</span> <span class="fl">0.25</span><span class="op">)</span></span>
@@ -206,58 +235,58 @@
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
 <p>Install directly from GitHub using <code>devtools</code>. NMFprofileR depends on the Bioconductor packages <code>ComplexHeatmap</code> and <code>circlize</code>, so make the Bioconductor repositories available first (otherwise the install fails to resolve them):</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="co"># install.packages(c("devtools", "BiocManager"))</span></span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="fu">setRepositories</span>(<span class="at">ind =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>))   <span class="co"># enable CRAN + Bioconductor</span></span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="co"># or: options(repos = BiocManager::repositories())</span></span>
-<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a></span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>devtools<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"MilesGithub/NMFprofileR"</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="co"># install.packages(c("devtools", "BiocManager"))</span></span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a><span class="fu">setRepositories</span>(<span class="at">ind =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>))   <span class="co"># enable CRAN + Bioconductor</span></span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="co"># or: options(repos = BiocManager::repositories())</span></span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>devtools<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"MilesGithub/NMFprofileR"</span>)</span></code></pre></div>
 <hr>
 </div>
 <div class="section level2">
 <h2 id="usage">Usage<a class="anchor" aria-label="anchor" href="#usage"></a>
 </h2>
-<div class="sourceCode" id="cb7"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">library</span>(NMFprofileR)</span>
-<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a></span>
-<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="co"># Load example expression data (genes x samples)</span></span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a><span class="fu">data</span>(<span class="st">"example_expression_data"</span>)</span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a></span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="co"># Run the NMFprofileR pipeline</span></span>
-<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">NMFprofileR</span>(</span>
-<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a>  <span class="at">expression_data          =</span> example_expression_data,</span>
-<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a>  <span class="at">nmf_rank                 =</span> <span class="dv">2</span><span class="sc">:</span><span class="dv">5</span>,</span>
-<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a>  <span class="at">output_prefix            =</span> <span class="st">"results/NMF"</span>,</span>
-<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a>  <span class="at">nmf_method               =</span> <span class="st">"brunet"</span>,</span>
-<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a>  <span class="at">nmf_nrun                 =</span> <span class="dv">20</span>,</span>
-<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a>  <span class="at">gprofiler_organism       =</span> <span class="st">"hsapiens"</span>,</span>
-<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a>  <span class="at">gprofiler_sources        =</span> <span class="fu">c</span>(<span class="st">"GO:BP"</span>,<span class="st">"GO:MF"</span>,<span class="st">"GO:CC"</span>,<span class="st">"REAC"</span>,<span class="st">"TF"</span>),</span>
-<span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a>  <span class="at">gprofiler_cutoff         =</span> <span class="fl">0.05</span></span>
-<span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a>)</span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">library</span>(NMFprofileR)</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a><span class="co"># Load example expression data (genes x samples)</span></span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a><span class="fu">data</span>(<span class="st">"example_expression_data"</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a><span class="co"># Run the NMFprofileR pipeline</span></span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">NMFprofileR</span>(</span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a>  <span class="at">expression_data          =</span> example_expression_data,</span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a>  <span class="at">nmf_rank                 =</span> <span class="dv">2</span><span class="sc">:</span><span class="dv">5</span>,</span>
+<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a>  <span class="at">output_prefix            =</span> <span class="st">"results/NMF"</span>,</span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a>  <span class="at">nmf_method               =</span> <span class="st">"brunet"</span>,</span>
+<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a>  <span class="at">nmf_nrun                 =</span> <span class="dv">20</span>,</span>
+<span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a>  <span class="at">gprofiler_organism       =</span> <span class="st">"hsapiens"</span>,</span>
+<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a>  <span class="at">gprofiler_sources        =</span> <span class="fu">c</span>(<span class="st">"GO:BP"</span>,<span class="st">"GO:MF"</span>,<span class="st">"GO:CC"</span>,<span class="st">"REAC"</span>,<span class="st">"TF"</span>),</span>
+<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a>  <span class="at">gprofiler_cutoff         =</span> <span class="fl">0.05</span></span>
+<span id="cb8-16"><a href="#cb8-16" tabindex="-1"></a>)</span></code></pre></div>
 <p><code><a href="reference/NMFprofileR.html">NMFprofileR()</a></code> returns an <code>nmf_profile</code> object that carries the results in memory (in addition to writing them to disk):</p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>result                       <span class="co"># compact overview (print method)</span></span>
-<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="fu">summary</span>(result)              <span class="co"># consolidated per-factor metrics across ranks</span></span>
-<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>result<span class="sc">$</span>fits[[<span class="st">"3"</span>]]           <span class="co"># fitted NMF object for k = 3</span></span>
-<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>result<span class="sc">$</span>basis_genes[[<span class="st">"3"</span>]]    <span class="co"># gene -&gt; dominant factor table</span></span>
-<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>result<span class="sc">$</span>marker_genes[[<span class="st">"3"</span>]]   <span class="co"># factor-specific marker genes</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>result                       <span class="co"># compact overview (print method)</span></span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="fu">summary</span>(result)              <span class="co"># consolidated per-factor metrics across ranks</span></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>result<span class="sc">$</span>fits[[<span class="st">"3"</span>]]           <span class="co"># fitted NMF object for k = 3</span></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>result<span class="sc">$</span>basis_genes[[<span class="st">"3"</span>]]    <span class="co"># gene -&gt; dominant factor table</span></span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>result<span class="sc">$</span>marker_genes[[<span class="st">"3"</span>]]   <span class="co"># factor-specific marker genes</span></span></code></pre></div>
 <p>Set <code>write_files = FALSE</code> to compute entirely in memory without creating files.</p>
 <p>The pipeline stages are also exported for composable use: <code><a href="reference/nmf_preprocess.html">nmf_preprocess()</a></code>, <code><a href="reference/nmf_fit.html">nmf_fit()</a></code>, <code><a href="reference/nmf_basis_genes.html">nmf_basis_genes()</a></code>, <code><a href="reference/nmf_marker_genes.html">nmf_marker_genes()</a></code>, <code><a href="reference/nmf_sample_assignments.html">nmf_sample_assignments()</a></code>, <code><a href="reference/nmf_enrichment.html">nmf_enrichment()</a></code>, and <code><a href="reference/nmf_rank_diagnostics.html">nmf_rank_diagnostics()</a></code>.</p>
 <div class="section level3">
 <h3 id="batch-analysis">Batch analysis<a class="anchor" aria-label="anchor" href="#batch-analysis"></a>
 </h3>
 <p>Run many cohorts and consolidate the results into one summary tagged by cohort:</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>batch <span class="ot">&lt;-</span> <span class="fu">run_nmf_batch</span>(</span>
-<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">cohort_A =</span> m1, <span class="at">cohort_B =</span> m2),   <span class="co"># named list of expression matrices</span></span>
-<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>  <span class="at">output_dir =</span> <span class="st">"batch_out"</span>,</span>
-<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>  <span class="at">nmf_rank   =</span> <span class="dv">2</span><span class="sc">:</span><span class="dv">4</span></span>
-<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>)</span>
-<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>batch<span class="sc">$</span>consolidated</span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>batch <span class="ot">&lt;-</span> <span class="fu">run_nmf_batch</span>(</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">cohort_A =</span> m1, <span class="at">cohort_B =</span> m2),   <span class="co"># named list of expression matrices</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a>  <span class="at">output_dir =</span> <span class="st">"batch_out"</span>,</span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a>  <span class="at">nmf_rank   =</span> <span class="dv">2</span><span class="sc">:</span><span class="dv">4</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a>)</span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a>batch<span class="sc">$</span>consolidated</span></code></pre></div>
 <p>The batch driver is resilient (a failing cohort is recorded, not fatal) and resumable (verified checkpoints are reused). See the <em>Batch analysis</em> vignette.</p>
 </div>
 <div class="section level3">
 <h3 id="comparing-projecting-and-validating-factors">Comparing, projecting, and validating factors<a class="anchor" aria-label="anchor" href="#comparing-projecting-and-validating-factors"></a>
 </h3>
-<div class="sourceCode" id="cb10"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">align_factors</span>(<span class="fu">list</span>(<span class="at">run_a =</span> fit_a, <span class="at">run_b =</span> fit_b))  <span class="co"># match factors across runs</span></span>
-<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="fu">nmf_project</span>(fit, <span class="at">newdata =</span> m_new)                  <span class="co"># score new samples onto W</span></span>
-<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="fu">nmf_stability</span>(m, <span class="at">rank =</span> <span class="dv">3</span>, <span class="at">nboot =</span> <span class="dv">30</span>)             <span class="co"># factor reproducibility</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">align_factors</span>(<span class="fu">list</span>(<span class="at">run_a =</span> fit_a, <span class="at">run_b =</span> fit_b))  <span class="co"># match factors across runs</span></span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="fu">nmf_project</span>(fit, <span class="at">newdata =</span> m_new)                  <span class="co"># score new samples onto W</span></span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="fu">nmf_stability</span>(m, <span class="at">rank =</span> <span class="dv">3</span>, <span class="at">nboot =</span> <span class="dv">30</span>)             <span class="co"># factor reproducibility</span></span></code></pre></div>
 <hr>
 </div>
 </div>
@@ -310,7 +339,7 @@
 <div class="section level2">
 <h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>
 </h2>
-<div class="sourceCode" id="cb11"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>Miles Mee, <span class="fl">2025.</span> NMFprofileR<span class="sc">:</span> Comprehensive multi<span class="sc">-</span>rank NMF analysis and enrichment <span class="cf">in</span> R. GitHub repository<span class="sc">:</span> https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>MilesGithub<span class="sc">/</span>NMFprofileR</span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>Miles Mee, <span class="fl">2025.</span> NMFprofileR<span class="sc">:</span> Comprehensive multi<span class="sc">-</span>rank NMF analysis and enrichment <span class="cf">in</span> R. GitHub repository<span class="sc">:</span> https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>MilesGithub<span class="sc">/</span>NMFprofileR</span></code></pre></div>
 <p>Also cite underlying methods:</p>
 <ul>
 <li>Gaujoux, R., &amp; Seoighe, C. (2010). A flexible R package for nonnegative matrix factorization. <em>BMC Bioinformatics</em>, 11, 367.<br>

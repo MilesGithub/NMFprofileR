@@ -63,6 +63,11 @@ results.
 - [`nmf_coherence_plot()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_coherence_plot.md)
   : Visualize functional similarity or consensus term support
 
+## Synthetic validation
+
+- [`nmf_benchmark()`](https://milesgithub.github.io/NMFprofileR/reference/nmf_benchmark.md)
+  : Benchmark factor recovery and interpretation on synthetic cohorts
+
 ## Cross-run and validation
 
 Compare, project, and assess the stability of factors.
