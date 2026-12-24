@@ -84,3 +84,26 @@ test_that("sequential survey reuse agrees with the legacy fit on seeded data", {
   expect_equal(reused$provenance$run_parameters$input_sha256,
                direct$provenance$run_parameters$input_sha256)
 })
+
+test_that("real direct fits resume only after complete disk output", {
+  out <- tempfile()
+  on.exit(unlink(out, recursive = TRUE))
+  set.seed(10)
+  x <- matrix(runif(240, 1, 15), 20, dimnames = list(paste0("g", 1:20), paste0("s", 1:12)))
+  testthat::local_mocked_bindings(
+    with_retry = function(...) list(result = data.frame()),
+    generate_rank_plots = function(...) NULL,
+    generate_global_plots = function(...) NULL,
+    .package = "NMFprofileR"
+  )
+  run <- function() run_nmf_batch(list(pilot = x), out, nmf_rank = 2, nmf_nrun = 2,
+    expression_threshold = 0, variance_quantile = 0, rank_strategy = "direct",
+    on_error = "stop")
+  first <- run()
+  expect_equal(nrow(first$consolidated), 2L)
+  again <- run()
+  expect_identical(again$skipped, "pilot")
+  expect_equal(first$consolidated, again$consolidated)
+  unlink(file.path(first$directories["pilot"], "NMF_Core_Objects", "NMF_Result_Object_Rank_k2.rds"))
+  expect_length(run()$skipped, 0L)
+})

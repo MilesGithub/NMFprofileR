@@ -306,8 +306,7 @@ run_nmf_for_rank <- function(k, expr_matrix, method, nrun, seed, nmf_core_dir, f
 #'
 #' Produces a deterministic key from the inputs that fully determine a
 #' g:Profiler result (query genes, background, sources, and settings), used to
-#' name cache entries. Uses `digest` when available, otherwise a base-R fallback
-#' (serialize without compression, then `tools::md5sum`).
+#' name cache entries.
 #'
 #' @param ... Objects that define the query.
 #'
@@ -318,13 +317,7 @@ nmf_hash_key <- function(...) {
   key <- list(...)
   # Sort character vectors so element order does not change the key.
   key <- lapply(key, function(v) if (is.character(v)) sort(unique(v)) else v)
-  if (requireNamespace("digest", quietly = TRUE)) {
-    return(digest::digest(key, algo = "md5"))
-  }
-  tf <- tempfile()
-  on.exit(unlink(tf), add = TRUE)
-  saveRDS(key, tf, compress = FALSE)
-  unname(tools::md5sum(tf))
+  digest::digest(key, algo = "md5")
 }
 
 #' Retry an expression a few times with exponential backoff
