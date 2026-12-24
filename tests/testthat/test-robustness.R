@@ -7,6 +7,7 @@ test_that("stressors modify only intended parts of the paired simulation", {
   expect_equal(simulate("drift")$x, a$x)
   expect_false(identical(simulate("drift", "B")$w, simulate("baseline", "B")$w))
   expect_equal(simulate("null", "B")$truth, 4:6)
+  expect_type(simulate("null", "B")$truth, "integer")
   expect_equal(sum(simulate("rare")$h[1, ] > 0), 4)
   expect_equal(simulate("weak")$h[1, ], .15 * a$h[1, ])
   expect_true(all(simulate("noise")$x > a$x))

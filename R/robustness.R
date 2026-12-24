@@ -8,7 +8,7 @@ robustness_data <- function(n, k, cohort, scenario, seed) {
   withr::local_seed(seed)
   ids <- seq_len(k)
   shared <- if (scenario == "null") 0L else k - 1L
-  if (cohort == "B") ids[ids > shared] <- ids[ids > shared] + k
+  if (cohort == "B") ids[ids > shared] <- ids[ids > shared] + as.integer(k)
   block <- rep(seq_len(2L * k), each = 12L)
   genes <- paste0("g", seq_along(block))
   w <- outer(block, ids, "==") * 1
